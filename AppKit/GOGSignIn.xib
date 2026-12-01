@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<document type="com.apple.InterfaceBuilder3.Cocoa.XIB" version="3.0" toolsVersion="24127" targetRuntime="MacOSX.Cocoa" propertyAccessControl="none" customObjectInstantitationMethod="direct">
+  <dependencies>
+    <deployment identifier="macosx"/>
+    <plugIn identifier="com.apple.InterfaceBuilder.CocoaPlugin" version="24127"/>
+  </dependencies>
+  <objects>
+    <customObject id="-2" userLabel="File's Owner" customClass="GMGOGSignInController">
+      <connections>
+<outlet property="addressField" destination="addressField" id="addressFieldOutlet"/>
+<outlet property="statusField" destination="statusField" id="statusFieldOutlet"/>
+<outlet property="signInButton" destination="signInButton" id="signInButtonOutlet"/>
+<outlet property="cancelButton" destination="cancelButton" id="cancelButtonOutlet"/>
+<outlet property="window" destination="gogWindow" id="windowOutlet"/>
+      </connections>
+    </customObject>
+    <customObject id="-1" userLabel="First Responder" customClass="FirstResponder"/>
+    <customObject id="-3" userLabel="Application" customClass="NSObject"/>
+<window title="Sign In to GOG" allowsToolTipsWhenApplicationIsInactive="NO" autorecalculatesKeyViewLoop="NO" releasedWhenClosed="NO" animationBehavior="default" identifier="gogWindow" id="gogWindow">
+  <windowStyleMask key="styleMask" titled="YES" closable="YES"/>
+  <windowPositionMask key="initialPositionMask" leftStrut="YES" rightStrut="YES" topStrut="YES" bottomStrut="YES"/>
+  <rect key="contentRect" x="200" y="200" width="520" height="214"/>
+  <rect key="screenRect" x="0.0" y="0.0" width="1920" height="1175"/>
+  <view key="contentView" id="gogWindowContent">
+    <rect key="frame" x="0.0" y="0.0" width="520" height="214"/>
+    <autoresizingMask key="autoresizingMask"/>
+    <subviews>
+<textField horizontalHuggingPriority="251" verticalHuggingPriority="750" identifier="gogTitle" id="gogTitle">
+  <rect key="frame" x="20" y="178" width="480" height="17"/>
+  <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
+  <textFieldCell key="cell" lineBreakMode="truncatingTail" title="Sign the server in to GOG" id="gogTitleCell">
+    <font key="font" metaFont="systemBold"/>
+    <color key="textColor" name="labelColor" catalog="System" colorSpace="catalog"/>
+    <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog"/>
+  </textFieldCell>
+</textField>
+<textField horizontalHuggingPriority="251" verticalHuggingPriority="750" identifier="statusField" id="statusField">
+  <rect key="frame" x="20" y="132" width="480" height="40"/>
+  <autoresizingMask key="autoresizingMask" widthSizable="YES"/>
+  <textFieldCell key="cell" lineBreakMode="wordWrapping" selectable="YES" title="" id="statusFieldCell">
+    <font key="font" metaFont="smallSystem"/>
+    <color key="textColor" name="labelColor" catalog="System" colorSpace="catalog"/>
+    <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog"/>
+  </textFieldCell>
+</textField>
+<button verticalHuggingPriority="750" identifier="openPage" id="openPage">
+  <rect key="frame" x="14" y="94" width="220" height="32"/>
+  <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
+  <buttonCell key="cell" type="push" title="Open GOG’s Sign-In Page" bezelStyle="rounded" alignment="center" borderStyle="border" imageScaling="proportionallyDown" inset="2" id="openPageCell">
+    <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
+    <font key="font" metaFont="system"/>
+    
+  </buttonCell>
+  <connections><action selector="openSignInPage:" target="-2" id="openPageAction"/></connections>
+</button>
+<textField horizontalHuggingPriority="251" verticalHuggingPriority="750" identifier="addressLabel" id="addressLabel">
+  <rect key="frame" x="20" y="72" width="480" height="17"/>
+  <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
+  <textFieldCell key="cell" lineBreakMode="truncatingTail" title="Address of the page GOG lands on:" id="addressLabelCell">
+    <font key="font" metaFont="system"/>
+    <color key="textColor" name="labelColor" catalog="System" colorSpace="catalog"/>
+    <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog"/>
+  </textFieldCell>
+</textField>
+<textField verticalHuggingPriority="750" identifier="addressField" id="addressField">
+  <rect key="frame" x="20" y="46" width="480" height="22"/>
+  <autoresizingMask key="autoresizingMask" widthSizable="YES"/>
+  <textFieldCell key="cell" scrollable="YES" lineBreakMode="clipping" selectable="YES" editable="YES" sendsActionOnEndEditing="YES" borderStyle="bezel" placeholderString="https://embed.gog.com/on_login_success?origin=client&amp;code=…" drawsBackground="YES" id="addressFieldCell">
+    <font key="font" metaFont="system"/>
+    <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
+    <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog"/>
+  </textFieldCell>
+  
+</textField>
+<button verticalHuggingPriority="750" identifier="cancelButton" id="cancelButton">
+  <rect key="frame" x="306" y="4" width="100" height="32"/>
+  <autoresizingMask key="autoresizingMask" flexibleMinX="YES"/>
+  <buttonCell key="cell" type="push" title="Cancel" bezelStyle="rounded" alignment="center" borderStyle="border" imageScaling="proportionallyDown" inset="2" id="cancelButtonCell">
+    <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
+    <font key="font" metaFont="system"/>
+    <string key="keyEquivalent" base64-UTF8="YES">
+Gw
+</string>
+  </buttonCell>
+  <connections><action selector="cancel:" target="-2" id="cancelButtonAction"/></connections>
+</button>
+<button verticalHuggingPriority="750" identifier="signInButton" id="signInButton">
+  <rect key="frame" x="408" y="4" width="100" height="32"/>
+  <autoresizingMask key="autoresizingMask" flexibleMinX="YES"/>
+  <buttonCell key="cell" type="push" title="Sign In" bezelStyle="rounded" alignment="center" borderStyle="border" imageScaling="proportionallyDown" inset="2" keyEquivalent="&#13;" id="signInButtonCell">
+    <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
+    <font key="font" metaFont="system"/>
+    
+  </buttonCell>
+  <connections><action selector="signIn:" target="-2" id="signInButtonAction"/></connections>
+</button>
+    </subviews>
+  </view>
+  <connections><outlet property="delegate" destination="-2" id="gogWindowDelegate"/></connections>
+  <point key="canvasLocation" x="0" y="0"/>
+</window>
+  </objects>
+</document>

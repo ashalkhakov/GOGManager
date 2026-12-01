@@ -1,0 +1,17 @@
+{
+    /* GNUstep's: gnustep-make merges it into GOGManager.app's
+       Info-gnustep.plist (macOS reads AppKit/Info.plist). The About panel
+       (GSInfoPanel) shows these; the release's build stamps
+       ApplicationRelease and FullVersionID. */
+    ApplicationName = GOGManager;
+    ApplicationDescription = "Keeps a folder of GOG offline installers up to date, on a server of your own";
+    ApplicationRelease = "0.0.0";
+    FullVersionID = "0.0.0";
+    Authors = ( "Artyom Shalkhakov", "Christopher Wellons (magog, which this ports)" );
+    Copyright = "Copyright (C) 2026 Artyom Shalkhakov";
+    CopyrightDescription = "Free and unencumbered software released into the public domain (the Unlicense)";
+    NSIcon = "GOGManager.png";
+    ApplicationIcon = "GOGManager.png";
+    URL = "https://github.com/ashalkhakov/GOGManager";
+    CFBundleIdentifier = "io.github.ashalkhakov.GOGManager";
+}

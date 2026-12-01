@@ -1,0 +1,68 @@
+name: Build
+
+# GOGManager, built, tested and installed the familiar way (make, make
+# check, make install; Makefile.apple on Apple's platforms) by
+# gnustep-release-actions' workflows, the same as every repository's. Every
+# push builds and tests it and uploads what is installed: GOGManager for
+# macOS (the app, the server and the command line inside it), for Linux
+# (an AppImage, with its server and command line) and for Windows (an
+# installer, the server and command line in its runtime), and the server's
+# Docker image (ghcr.io/ashalkhakov/gogmanager-server, a tag's). A v* tag
+# (or a run started by hand with one) also releases them, attached to the
+# tag's release (a pre-release when the tag has a '-'). What it builds on
+# is in .github/pins.env.
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'A v* tag to build and release (empty: this branch, as artifacts)'
+        required: false
+        default: ''
+
+# Pushes only: a push to a branch already shows its checks on the branch's
+# pull request. A newer push supersedes the run before it; a release is
+# never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref_name }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+permissions:
+  contents: write
+
+jobs:
+  linux:
+    uses: ashalkhakov/gnustep-release-actions/.github/workflows/linux.yml@v1
+    with:
+      tag: ${{ inputs.tag }}
+      extra-packages: libsqlite3-dev libpq-dev libmariadb-dev
+
+  windows:
+    uses: ashalkhakov/gnustep-release-actions/.github/workflows/windows.yml@v1
+    with:
+      tag: ${{ inputs.tag }}
+      extra-packages: sqlite3 postgresql libmariadbclient dlfcn
+    secrets: inherit
+
+  macos:
+    uses: ashalkhakov/gnustep-release-actions/.github/workflows/macos.yml@v1
+    with:
+      tag: ${{ inputs.tag }}
+      apps: GOGManager=GOGManager
+    secrets: inherit
+
+  # The server in an image of its own (Docker/server.Dockerfile), for amd64
+  # and arm64, exercised by .github/release/docker-test.sh; a tag's
+  # published as ghcr.io/ashalkhakov/gogmanager-server.
+  docker:
+    uses: ashalkhakov/gnustep-release-actions/.github/workflows/docker.yml@v1
+    with:
+      tag: ${{ inputs.tag }}
+      dockerfile: Docker/server.Dockerfile
+      images: =gogmanager-server
+      description: "GOGManager's server: keeps a folder of GOG offline installers up to date, controlled from the desktop app"
+    permissions:
+      contents: read
+      packages: write

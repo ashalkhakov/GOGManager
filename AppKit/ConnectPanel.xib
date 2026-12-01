@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<document type="com.apple.InterfaceBuilder3.Cocoa.XIB" version="3.0" toolsVersion="24127" targetRuntime="MacOSX.Cocoa" propertyAccessControl="none" customObjectInstantitationMethod="direct">
+  <dependencies>
+    <deployment identifier="macosx"/>
+    <plugIn identifier="com.apple.InterfaceBuilder.CocoaPlugin" version="24127"/>
+  </dependencies>
+  <objects>
+    <customObject id="-2" userLabel="File's Owner" customClass="GMAppDelegate">
+      <connections>
+<outlet property="serverField" destination="serverField" id="serverFieldOutlet"/>
+<outlet property="connectStatusField" destination="connectStatusField" id="connectStatusFieldOutlet"/>
+<outlet property="codeField" destination="codeField" id="codeFieldOutlet"/>
+<outlet property="connectButton" destination="connectButton" id="connectButtonOutlet"/>
+<outlet property="cancelConnectButton" destination="cancelConnectButton" id="cancelConnectButtonOutlet"/>
+<outlet property="openPageButton" destination="openPageButton" id="openPageButtonOutlet"/>
+<outlet property="connectPanel" destination="connectWindow" id="connectPanelOutlet"/>
+      </connections>
+    </customObject>
+    <customObject id="-1" userLabel="First Responder" customClass="FirstResponder"/>
+    <customObject id="-3" userLabel="Application" customClass="NSObject"/>
+<window title="Connect to Server" allowsToolTipsWhenApplicationIsInactive="NO" autorecalculatesKeyViewLoop="NO" releasedWhenClosed="NO" animationBehavior="default" identifier="connectWindow" id="connectWindow">
+  <windowStyleMask key="styleMask" titled="YES" closable="YES"/>
+  <windowPositionMask key="initialPositionMask" leftStrut="YES" rightStrut="YES" topStrut="YES" bottomStrut="YES"/>
+  <rect key="contentRect" x="200" y="200" width="480" height="206"/>
+  <rect key="screenRect" x="0.0" y="0.0" width="1920" height="1175"/>
+  <view key="contentView" id="connectWindowContent">
+    <rect key="frame" x="0.0" y="0.0" width="480" height="206"/>
+    <autoresizingMask key="autoresizingMask"/>
+    <subviews>
+<textField horizontalHuggingPriority="251" verticalHuggingPriority="750" identifier="connectTitle" id="connectTitle">
+  <rect key="frame" x="20" y="170" width="440" height="17"/>
+  <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
+  <textFieldCell key="cell" lineBreakMode="truncatingTail" title="Connect to a GOGManager server" id="connectTitleCell">
+    <font key="font" metaFont="systemBold"/>
+    <color key="textColor" name="labelColor" catalog="System" colorSpace="catalog"/>
+    <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog"/>
+  </textFieldCell>
+</textField>
+<textField horizontalHuggingPriority="251" verticalHuggingPriority="750" identifier="serverLabel" id="serverLabel">
+  <rect key="frame" x="20" y="137" width="110" height="17"/>
+  <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
+  <textFieldCell key="cell" lineBreakMode="truncatingTail" alignment="right" title="Server address:" id="serverLabelCell">
+    <font key="font" metaFont="system"/>
+    <color key="textColor" name="labelColor" catalog="System" colorSpace="catalog"/>
+    <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog"/>
+  </textFieldCell>
+</textField>
+<textField verticalHuggingPriority="750" identifier="serverField" id="serverField">
+  <rect key="frame" x="136" y="135" width="324" height="22"/>
+  <autoresizingMask key="autoresizingMask" widthSizable="YES"/>
+  <textFieldCell key="cell" scrollable="YES" lineBreakMode="clipping" selectable="YES" editable="YES" sendsActionOnEndEditing="YES" borderStyle="bezel" placeholderString="http://localhost:8080/" drawsBackground="YES" id="serverFieldCell">
+    <font key="font" metaFont="system"/>
+    <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
+    <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog"/>
+  </textFieldCell>
+  
+</textField>
+<textField horizontalHuggingPriority="251" verticalHuggingPriority="750" identifier="connectStatusField" id="connectStatusField">
+  <rect key="frame" x="20" y="88" width="440" height="34"/>
+  <autoresizingMask key="autoresizingMask" widthSizable="YES"/>
+  <textFieldCell key="cell" lineBreakMode="wordWrapping" selectable="YES" title="" id="connectStatusFieldCell">
+    <font key="font" metaFont="smallSystem"/>
+    <color key="textColor" name="labelColor" catalog="System" colorSpace="catalog"/>
+    <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog"/>
+  </textFieldCell>
+</textField>
+<textField horizontalHuggingPriority="251" verticalHuggingPriority="750" identifier="codeField" id="codeField">
+  <rect key="frame" x="20" y="58" width="280" height="24"/>
+  <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
+  <textFieldCell key="cell" lineBreakMode="truncatingTail" selectable="YES" title="" id="codeFieldCell">
+    <font key="font" metaFont="system"/>
+    <color key="textColor" name="labelColor" catalog="System" colorSpace="catalog"/>
+    <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog"/>
+  </textFieldCell>
+</textField>
+<button verticalHuggingPriority="750" identifier="openPageButton" id="openPageButton">
+  <rect key="frame" x="300" y="52" width="166" height="32"/>
+  <autoresizingMask key="autoresizingMask" flexibleMinX="YES"/>
+  <buttonCell key="cell" type="push" title="Open Sign-In Page" bezelStyle="rounded" alignment="center" borderStyle="border" imageScaling="proportionallyDown" inset="2" id="openPageButtonCell">
+    <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
+    <font key="font" metaFont="system"/>
+    
+  </buttonCell>
+  <connections><action selector="openSignInPage:" target="-2" id="openPageButtonAction"/></connections>
+</button>
+<button verticalHuggingPriority="750" identifier="cancelConnectButton" id="cancelConnectButton">
+  <rect key="frame" x="266" y="4" width="100" height="32"/>
+  <autoresizingMask key="autoresizingMask" flexibleMinX="YES"/>
+  <buttonCell key="cell" type="push" title="Cancel" bezelStyle="rounded" alignment="center" borderStyle="border" imageScaling="proportionallyDown" inset="2" id="cancelConnectButtonCell">
+    <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
+    <font key="font" metaFont="system"/>
+    <string key="keyEquivalent" base64-UTF8="YES">
+Gw
+</string>
+  </buttonCell>
+  <connections><action selector="cancelConnect:" target="-2" id="cancelConnectButtonAction"/></connections>
+</button>
+<button verticalHuggingPriority="750" identifier="connectButton" id="connectButton">
+  <rect key="frame" x="368" y="4" width="100" height="32"/>
+  <autoresizingMask key="autoresizingMask" flexibleMinX="YES"/>
+  <buttonCell key="cell" type="push" title="Connect" bezelStyle="rounded" alignment="center" borderStyle="border" imageScaling="proportionallyDown" inset="2" keyEquivalent="&#13;" id="connectButtonCell">
+    <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
+    <font key="font" metaFont="system"/>
+    
+  </buttonCell>
+  <connections><action selector="connect:" target="-2" id="connectButtonAction"/></connections>
+</button>
+    </subviews>
+  </view>
+  <point key="canvasLocation" x="0" y="0"/>
+</window>
+  </objects>
+</document>

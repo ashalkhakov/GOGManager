@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=GOGManager
+GenericName=GOG installers
+Comment=Keeps a folder of GOG offline installers up to date
+Exec=AppRun %F
+Icon=gogmanager
+Terminal=false
+Categories=Utility;Game;

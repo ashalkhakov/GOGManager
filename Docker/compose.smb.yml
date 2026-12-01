@@ -1,0 +1,49 @@
+# gogmanager-server with its installers folder on an SMB share (a NAS:
+# TrueNAS, Synology, a Windows share), as a Compose stack: `docker compose
+# -f Docker/compose.smb.yml up -d`, or pasted into Portainer's Stacks → Add
+# stack with the variables below set under Environment variables.
+#
+#   SMB_HOST       the NAS's own address on your network (192.168.1.20):
+#                  an IP address is surest, and never a reverse proxy's
+#                  name (Nginx Proxy Manager passes web traffic, not SMB)
+#   SMB_SHARE      the share's name as the NAS lists it, then the folder
+#                  in it if any, with no leading slash: Media/Games/GOG
+#   SMB_USER       an SMB user who can write to it
+#   SMB_PASSWORD   its password (no commas: they end Docker's mount options)
+#   HOST_PORT      the port the app connects to (8080)
+#   GM_IMAGE       the image, if not the released one
+#   GM_PULL        never, for an image loaded by hand (Portainer's Images →
+#                  Import): nothing to pull it from. Otherwise always, so
+#                  redeploying takes the latest release.
+#
+# Docker mounts the share itself, on the host running the stack, when the
+# container starts: nothing to install on the host but the kernel's CIFS
+# support, which every common distribution has. The files written appear
+# on the NAS as the SMB user's, whatever the container runs as; uid and gid
+# make them the server's (10001) inside, which it needs to use its bin.
+#
+# The store and the GOG sign-in stay in the local `data` volume: SQLite
+# cannot lock its database over SMB ("database is locked"), so never put
+# /data on the share. A PostgreSQL or MySQL store works too (docs/SERVER.md).
+#
+# This is free and unencumbered software released into the public domain.
+
+services:
+  gogmanager:
+    image: ${GM_IMAGE:-ghcr.io/ashalkhakov/gogmanager-server:latest}
+    pull_policy: ${GM_PULL:-always}
+    restart: unless-stopped
+    ports:
+      - "${HOST_PORT:-8080}:8080"
+    volumes:
+      - data:/data
+      - installers:/library
+
+volumes:
+  data:
+  installers:
+    driver: local
+    driver_opts:
+      type: cifs
+      device: "//${SMB_HOST}/${SMB_SHARE}"
+      o: "addr=${SMB_HOST},username=${SMB_USER},password=${SMB_PASSWORD},vers=3.1.1,uid=10001,gid=10001,file_mode=0644,dir_mode=0755"

@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleExecutable</key>
+	<string>GOGManager</string>
+	<key>CFBundleIdentifier</key>
+	<string>io.github.ashalkhakov.GOGManager</string>
+	<key>CFBundleName</key>
+	<string>GOGManager</string>
+	<key>CFBundleDisplayName</key>
+	<string>GOGManager</string>
+	<key>CFBundleIconFile</key>
+	<string>GOGManager</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<!-- The release's build stamps these (gnustep-release-actions'
+	     stamp-version.sh): never edited by hand. -->
+	<key>CFBundleShortVersionString</key>
+	<string>0.0.0</string>
+	<key>CFBundleVersion</key>
+	<string>1</string>
+	<key>NSHumanReadableCopyright</key>
+	<string>Copyright (C) 2026 Artyom Shalkhakov. Free and unencumbered software released into the public domain (the Unlicense); a port of magog by Christopher Wellons.</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>14.0</string>
+	<key>NSMainNibFile</key>
+	<string>MainMenu</string>
+	<key>NSPrincipalClass</key>
+	<string>NSApplication</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<!-- The server is usually on the local network, over plain HTTP. -->
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsArbitraryLoads</key>
+		<true/>
+	</dict>
+</dict>
+</plist>

@@ -1,0 +1,834 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<document type="com.apple.InterfaceBuilder3.Cocoa.XIB" version="3.0" toolsVersion="24127" targetRuntime="MacOSX.Cocoa" propertyAccessControl="none" customObjectInstantitationMethod="direct">
+  <dependencies>
+    <deployment identifier="macosx"/>
+    <plugIn identifier="com.apple.InterfaceBuilder.CocoaPlugin" version="24127"/>
+  </dependencies>
+  <objects>
+    <customObject id="-2" userLabel="File's Owner" customClass="GMMainWindowController">
+      <connections>
+<outlet property="sidebar" destination="sidebar" id="sidebarOutlet"/>
+<outlet property="mainSplit" destination="mainSplit" id="mainSplitOutlet"/>
+<outlet property="libraryPage" destination="libraryPage" id="libraryPageOutlet"/>
+<outlet property="downloadsPage" destination="downloadsPage" id="downloadsPageOutlet"/>
+<outlet property="activityPage" destination="activityPage" id="activityPageOutlet"/>
+<outlet property="searchField" destination="searchField" id="searchFieldOutlet"/>
+<outlet property="syncButton" destination="syncButton" id="syncButtonOutlet"/>
+<outlet property="scanButton" destination="scanButton" id="scanButtonOutlet"/>
+<outlet property="gogButton" destination="gogButton" id="gogButtonOutlet"/>
+<outlet property="gamesTable" destination="gamesTable" id="gamesTableOutlet"/>
+<outlet property="filesOutline" destination="filesOutline" id="filesOutlineOutlet"/>
+<outlet property="primaryButton" destination="primaryButton" id="primaryButtonOutlet"/>
+<outlet property="downloadButton" destination="downloadButton" id="downloadButtonOutlet"/>
+<outlet property="ignoreButton" destination="ignoreButton" id="ignoreButtonOutlet"/>
+<outlet property="verifyButton" destination="verifyButton" id="verifyButtonOutlet"/>
+<outlet property="recycleButton" destination="recycleButton" id="recycleButtonOutlet"/>
+<outlet property="queueTable" destination="queueTable" id="queueTableOutlet"/>
+<outlet property="pauseButton" destination="pauseButton" id="pauseButtonOutlet"/>
+<outlet property="retryButton" destination="retryButton" id="retryButtonOutlet"/>
+<outlet property="removeButton" destination="removeButton" id="removeButtonOutlet"/>
+<outlet property="clearButton" destination="clearButton" id="clearButtonOutlet"/>
+<outlet property="pauseAllButton" destination="pauseAllButton" id="pauseAllButtonOutlet"/>
+<outlet property="activitiesTable" destination="activitiesTable" id="activitiesTableOutlet"/>
+<outlet property="reportView" destination="reportView" id="reportViewOutlet"/>
+<outlet property="statusField" destination="statusField" id="statusFieldOutlet"/>
+<outlet property="accountField" destination="accountField" id="accountFieldOutlet"/>
+<outlet property="progress" destination="progress" id="progressOutlet"/>
+<outlet property="window" destination="mainWindow" id="windowOutlet"/>
+      </connections>
+    </customObject>
+    <customObject id="-1" userLabel="First Responder" customClass="FirstResponder"/>
+    <customObject id="-3" userLabel="Application" customClass="NSObject"/>
+<window title="GOGManager" allowsToolTipsWhenApplicationIsInactive="NO" autorecalculatesKeyViewLoop="NO" releasedWhenClosed="NO" animationBehavior="default" identifier="mainWindow" id="mainWindow">
+  <windowStyleMask key="styleMask" titled="YES" closable="YES" miniaturizable="YES" resizable="YES"/>
+  <windowPositionMask key="initialPositionMask" leftStrut="YES" rightStrut="YES" topStrut="YES" bottomStrut="YES"/>
+  <rect key="contentRect" x="200" y="200" width="1100" height="660"/>
+  <rect key="screenRect" x="0.0" y="0.0" width="1920" height="1175"/>
+  <value key="minSize" type="size" width="820" height="420"/>
+  <view key="contentView" id="mainWindowContent">
+    <rect key="frame" x="0.0" y="0.0" width="1100" height="660"/>
+    <autoresizingMask key="autoresizingMask"/>
+    <subviews>
+<splitView arrangesAllSubviews="NO" dividerStyle="thin" vertical="YES" identifier="mainSplit" id="mainSplit">
+  <rect key="frame" x="0" y="28" width="1100" height="632"/>
+  <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
+  <subviews>
+<customView identifier="mainSplitPane0" id="mainSplitPane0">
+  <rect key="frame" x="0" y="0" width="200" height="632"/>
+  <autoresizingMask key="autoresizingMask"/>
+  <subviews>
+<scrollView autohidesScrollers="YES" hasHorizontalScroller="NO" horizontalLineScroll="19" horizontalPageScroll="10" verticalLineScroll="19" verticalPageScroll="10" usesPredominantAxisScrolling="NO" identifier="sidebarScroll" id="sidebarScroll">
+  <rect key="frame" x="0" y="0" width="200" height="632"/>
+  <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
+  <clipView key="contentView" id="sidebarClip">
+    <rect key="frame" x="1" y="1" width="198" height="630"/>
+    <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
+    <subviews>
+      <outlineView verticalHuggingPriority="750" allowsExpansionToolTips="YES" columnAutoresizingStyle="firstColumnOnly" columnSelection="NO" indentationPerLevel="14" outlineTableColumn="sidebartitleColumn" allowsEmptySelection="NO" selectionHighlightStyle="sourceList" rowHeight="20" autosaveColumns="NO" identifier="sidebar" id="sidebar">
+        <rect key="frame" x="0.0" y="0.0" width="198" height="630"/>
+        <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
+        <size key="intercellSpacing" width="3" height="2"/>
+        <color key="backgroundColor" name="controlBackgroundColor" catalog="System" colorSpace="catalog"/>
+        <color key="gridColor" name="gridColor" catalog="System" colorSpace="catalog"/>
+        <tableColumns>
+<tableColumn identifier="title" width="140" minWidth="30" maxWidth="2000" id="sidebartitleColumn">
+  <tableHeaderCell key="headerCell" lineBreakMode="truncatingTail" borderStyle="border" alignment="left" title="Place">
+    <font key="font" metaFont="system"/>
+    <color key="textColor" name="headerTextColor" catalog="System" colorSpace="catalog"/>
+    <color key="backgroundColor" name="headerColor" catalog="System" colorSpace="catalog"/>
+  </tableHeaderCell>
+  <textFieldCell key="dataCell" lineBreakMode="truncatingTail" selectable="YES" editable="NO" alignment="left" title="Text" id="sidebartitleCell">
+    <font key="font" metaFont="system"/>
+    <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
+    <color key="backgroundColor" name="controlColor" catalog="System" colorSpace="catalog"/>
+  </textFieldCell>
+  <tableColumnResizingMask key="resizingMask" resizeWithTable="YES" userResizable="YES"/>
+</tableColumn>
+<tableColumn identifier="count" width="34" minWidth="30" maxWidth="2000" id="sidebarcountColumn">
+  <tableHeaderCell key="headerCell" lineBreakMode="truncatingTail" borderStyle="border" alignment="right" title="Count">
+    <font key="font" metaFont="system"/>
+    <color key="textColor" name="headerTextColor" catalog="System" colorSpace="catalog"/>
+    <color key="backgroundColor" name="headerColor" catalog="System" colorSpace="catalog"/>
+  </tableHeaderCell>
+  <textFieldCell key="dataCell" lineBreakMode="truncatingTail" selectable="YES" editable="NO" alignment="right" title="Text" id="sidebarcountCell">
+    <font key="font" metaFont="system"/>
+    <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
+    <color key="backgroundColor" name="controlColor" catalog="System" colorSpace="catalog"/>
+  </textFieldCell>
+  <tableColumnResizingMask key="resizingMask" resizeWithTable="YES" userResizable="YES"/>
+</tableColumn>
+        </tableColumns>
+        <connections>
+          <outlet property="dataSource" destination="-2" id="sidebarDataSource"/>
+          <outlet property="delegate" destination="-2" id="sidebarDelegate"/>
+        </connections>
+      </outlineView>
+    </subviews>
+  </clipView>
+  <scroller key="horizontalScroller" hidden="YES" wantsLayer="YES" verticalHuggingPriority="750" horizontal="YES" id="sidebarHScroller">
+    <rect key="frame" x="1" y="616" width="198" height="15"/>
+    <autoresizingMask key="autoresizingMask"/>
+  </scroller>
+  <scroller key="verticalScroller" hidden="YES" wantsLayer="YES" verticalHuggingPriority="750" horizontal="NO" id="sidebarVScroller">
+    <rect key="frame" x="184" y="1" width="15" height="630"/>
+    <autoresizingMask key="autoresizingMask"/>
+  </scroller>
+</scrollView>
+  </subviews>
+</customView>
+<customView identifier="mainSplitPane1" id="mainSplitPane1">
+  <rect key="frame" x="201" y="0" width="899" height="632"/>
+  <autoresizingMask key="autoresizingMask"/>
+  <subviews>
+<customView identifier="libraryPage" id="libraryPage">
+  <rect key="frame" x="0" y="0" width="899" height="632"/>
+  <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
+  <subviews>
+<splitView arrangesAllSubviews="NO" dividerStyle="thin" vertical="YES" identifier="libSplit" id="libSplit">
+  <rect key="frame" x="0" y="40" width="899" height="592"/>
+  <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
+  <subviews>
+<customView identifier="libSplitPane0" id="libSplitPane0">
+  <rect key="frame" x="0" y="0" width="360" height="592"/>
+  <autoresizingMask key="autoresizingMask"/>
+  <subviews>
+<scrollView autohidesScrollers="YES" horizontalLineScroll="19" horizontalPageScroll="10" verticalLineScroll="19" verticalPageScroll="10" usesPredominantAxisScrolling="NO" identifier="gamesTableScroll" id="gamesTableScroll">
+  <rect key="frame" x="0" y="0" width="360" height="592"/>
+  <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
+  <clipView key="contentView" id="gamesTableClip">
+    <rect key="frame" x="1" y="1" width="358" height="590"/>
+    <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
+    <subviews>
+      <tableView verticalHuggingPriority="750" allowsExpansionToolTips="YES" columnAutoresizingStyle="firstColumnOnly" columnSelection="NO" allowsMultipleSelection="YES" headerView="gamesTableHeader" alternatingRowBackgroundColors="YES" autosaveColumns="NO" identifier="gamesTable" id="gamesTable">
+        <rect key="frame" x="0.0" y="0.0" width="358" height="567"/>
+        <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
+        <size key="intercellSpacing" width="3" height="2"/>
+        <color key="backgroundColor" name="controlBackgroundColor" catalog="System" colorSpace="catalog"/>
+        <color key="gridColor" name="gridColor" catalog="System" colorSpace="catalog"/>
+        <tableColumns>
+<tableColumn identifier="title" width="180" minWidth="30" maxWidth="2000" id="gamesTabletitleColumn">
+  <tableHeaderCell key="headerCell" lineBreakMode="truncatingTail" borderStyle="border" alignment="left" title="Game">
+    <font key="font" metaFont="system"/>
+    <color key="textColor" name="headerTextColor" catalog="System" colorSpace="catalog"/>
+    <color key="backgroundColor" name="headerColor" catalog="System" colorSpace="catalog"/>
+  </tableHeaderCell>
+  <textFieldCell key="dataCell" lineBreakMode="truncatingTail" selectable="YES" editable="NO" alignment="left" title="Text" id="gamesTabletitleCell">
+    <font key="font" metaFont="system"/>
+    <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
+    <color key="backgroundColor" name="controlColor" catalog="System" colorSpace="catalog"/>
+  </textFieldCell>
+  <tableColumnResizingMask key="resizingMask" resizeWithTable="YES" userResizable="YES"/>
+</tableColumn>
+<tableColumn identifier="status" width="96" minWidth="30" maxWidth="2000" id="gamesTablestatusColumn">
+  <tableHeaderCell key="headerCell" lineBreakMode="truncatingTail" borderStyle="border" alignment="left" title="Status">
+    <font key="font" metaFont="system"/>
+    <color key="textColor" name="headerTextColor" catalog="System" colorSpace="catalog"/>
+    <color key="backgroundColor" name="headerColor" catalog="System" colorSpace="catalog"/>
+  </tableHeaderCell>
+  <textFieldCell key="dataCell" lineBreakMode="truncatingTail" selectable="YES" editable="NO" alignment="left" title="Text" id="gamesTablestatusCell">
+    <font key="font" metaFont="system"/>
+    <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
+    <color key="backgroundColor" name="controlColor" catalog="System" colorSpace="catalog"/>
+  </textFieldCell>
+  <tableColumnResizingMask key="resizingMask" resizeWithTable="YES" userResizable="YES"/>
+</tableColumn>
+<tableColumn identifier="fetch" width="70" minWidth="30" maxWidth="2000" id="gamesTablefetchColumn">
+  <tableHeaderCell key="headerCell" lineBreakMode="truncatingTail" borderStyle="border" alignment="right" title="To Fetch">
+    <font key="font" metaFont="system"/>
+    <color key="textColor" name="headerTextColor" catalog="System" colorSpace="catalog"/>
+    <color key="backgroundColor" name="headerColor" catalog="System" colorSpace="catalog"/>
+  </tableHeaderCell>
+  <textFieldCell key="dataCell" lineBreakMode="truncatingTail" selectable="YES" editable="NO" alignment="right" title="Text" id="gamesTablefetchCell">
+    <font key="font" metaFont="system"/>
+    <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
+    <color key="backgroundColor" name="controlColor" catalog="System" colorSpace="catalog"/>
+  </textFieldCell>
+  <tableColumnResizingMask key="resizingMask" resizeWithTable="YES" userResizable="YES"/>
+</tableColumn>
+        </tableColumns>
+        <connections>
+          <outlet property="dataSource" destination="-2" id="gamesTableDataSource"/>
+          <outlet property="delegate" destination="-2" id="gamesTableDelegate"/>
+          <outlet property="menu" destination="gamesMenu" id="gamesTableMenuOutlet"/>
+        </connections>
+      </tableView>
+    </subviews>
+  </clipView>
+  <scroller key="horizontalScroller" hidden="YES" wantsLayer="YES" verticalHuggingPriority="750" horizontal="YES" id="gamesTableHScroller">
+    <rect key="frame" x="1" y="576" width="358" height="15"/>
+    <autoresizingMask key="autoresizingMask"/>
+  </scroller>
+  <scroller key="verticalScroller" hidden="YES" wantsLayer="YES" verticalHuggingPriority="750" horizontal="NO" id="gamesTableVScroller">
+    <rect key="frame" x="344" y="24" width="15" height="567"/>
+    <autoresizingMask key="autoresizingMask"/>
+  </scroller>
+  <tableHeaderView key="headerView" wantsLayer="YES" id="gamesTableHeader">
+    <rect key="frame" x="0.0" y="0.0" width="358" height="23"/>
+    <autoresizingMask key="autoresizingMask"/>
+  </tableHeaderView>
+</scrollView>
+  </subviews>
+</customView>
+<customView identifier="libSplitPane1" id="libSplitPane1">
+  <rect key="frame" x="361" y="0" width="538" height="592"/>
+  <autoresizingMask key="autoresizingMask"/>
+  <subviews>
+<scrollView autohidesScrollers="YES" horizontalLineScroll="19" horizontalPageScroll="10" verticalLineScroll="19" verticalPageScroll="10" usesPredominantAxisScrolling="NO" identifier="filesOutlineScroll" id="filesOutlineScroll">
+  <rect key="frame" x="0" y="0" width="538" height="592"/>
+  <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
+  <clipView key="contentView" id="filesOutlineClip">
+    <rect key="frame" x="1" y="1" width="536" height="590"/>
+    <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
+    <subviews>
+      <outlineView verticalHuggingPriority="750" allowsExpansionToolTips="YES" columnAutoresizingStyle="firstColumnOnly" columnSelection="NO" indentationPerLevel="14" outlineTableColumn="filesOutlinenameColumn" allowsMultipleSelection="YES" headerView="filesOutlineHeader" alternatingRowBackgroundColors="YES" autosaveColumns="NO" identifier="filesOutline" id="filesOutline">
+        <rect key="frame" x="0.0" y="0.0" width="536" height="567"/>
+        <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
+        <size key="intercellSpacing" width="3" height="2"/>
+        <color key="backgroundColor" name="controlBackgroundColor" catalog="System" colorSpace="catalog"/>
+        <color key="gridColor" name="gridColor" catalog="System" colorSpace="catalog"/>
+        <tableColumns>
+<tableColumn identifier="name" width="200" minWidth="30" maxWidth="2000" id="filesOutlinenameColumn">
+  <tableHeaderCell key="headerCell" lineBreakMode="truncatingTail" borderStyle="border" alignment="left" title="File">
+    <font key="font" metaFont="system"/>
+    <color key="textColor" name="headerTextColor" catalog="System" colorSpace="catalog"/>
+    <color key="backgroundColor" name="headerColor" catalog="System" colorSpace="catalog"/>
+  </tableHeaderCell>
+  <textFieldCell key="dataCell" lineBreakMode="truncatingTail" selectable="YES" editable="NO" alignment="left" title="Text" id="filesOutlinenameCell">
+    <font key="font" metaFont="system"/>
+    <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
+    <color key="backgroundColor" name="controlColor" catalog="System" colorSpace="catalog"/>
+  </textFieldCell>
+  <tableColumnResizingMask key="resizingMask" resizeWithTable="YES" userResizable="YES"/>
+</tableColumn>
+<tableColumn identifier="category" width="96" minWidth="30" maxWidth="2000" id="filesOutlinecategoryColumn">
+  <tableHeaderCell key="headerCell" lineBreakMode="truncatingTail" borderStyle="border" alignment="left" title="Status">
+    <font key="font" metaFont="system"/>
+    <color key="textColor" name="headerTextColor" catalog="System" colorSpace="catalog"/>
+    <color key="backgroundColor" name="headerColor" catalog="System" colorSpace="catalog"/>
+  </tableHeaderCell>
+  <textFieldCell key="dataCell" lineBreakMode="truncatingTail" selectable="YES" editable="NO" alignment="left" title="Text" id="filesOutlinecategoryCell">
+    <font key="font" metaFont="system"/>
+    <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
+    <color key="backgroundColor" name="controlColor" catalog="System" colorSpace="catalog"/>
+  </textFieldCell>
+  <tableColumnResizingMask key="resizingMask" resizeWithTable="YES" userResizable="YES"/>
+</tableColumn>
+<tableColumn identifier="os" width="64" minWidth="30" maxWidth="2000" id="filesOutlineosColumn">
+  <tableHeaderCell key="headerCell" lineBreakMode="truncatingTail" borderStyle="border" alignment="left" title="System">
+    <font key="font" metaFont="system"/>
+    <color key="textColor" name="headerTextColor" catalog="System" colorSpace="catalog"/>
+    <color key="backgroundColor" name="headerColor" catalog="System" colorSpace="catalog"/>
+  </tableHeaderCell>
+  <textFieldCell key="dataCell" lineBreakMode="truncatingTail" selectable="YES" editable="NO" alignment="left" title="Text" id="filesOutlineosCell">
+    <font key="font" metaFont="system"/>
+    <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
+    <color key="backgroundColor" name="controlColor" catalog="System" colorSpace="catalog"/>
+  </textFieldCell>
+  <tableColumnResizingMask key="resizingMask" resizeWithTable="YES" userResizable="YES"/>
+</tableColumn>
+<tableColumn identifier="language" width="76" minWidth="30" maxWidth="2000" id="filesOutlinelanguageColumn">
+  <tableHeaderCell key="headerCell" lineBreakMode="truncatingTail" borderStyle="border" alignment="left" title="Language">
+    <font key="font" metaFont="system"/>
+    <color key="textColor" name="headerTextColor" catalog="System" colorSpace="catalog"/>
+    <color key="backgroundColor" name="headerColor" catalog="System" colorSpace="catalog"/>
+  </tableHeaderCell>
+  <textFieldCell key="dataCell" lineBreakMode="truncatingTail" selectable="YES" editable="NO" alignment="left" title="Text" id="filesOutlinelanguageCell">
+    <font key="font" metaFont="system"/>
+    <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
+    <color key="backgroundColor" name="controlColor" catalog="System" colorSpace="catalog"/>
+  </textFieldCell>
+  <tableColumnResizingMask key="resizingMask" resizeWithTable="YES" userResizable="YES"/>
+</tableColumn>
+<tableColumn identifier="size" width="70" minWidth="30" maxWidth="2000" id="filesOutlinesizeColumn">
+  <tableHeaderCell key="headerCell" lineBreakMode="truncatingTail" borderStyle="border" alignment="right" title="Size">
+    <font key="font" metaFont="system"/>
+    <color key="textColor" name="headerTextColor" catalog="System" colorSpace="catalog"/>
+    <color key="backgroundColor" name="headerColor" catalog="System" colorSpace="catalog"/>
+  </tableHeaderCell>
+  <textFieldCell key="dataCell" lineBreakMode="truncatingTail" selectable="YES" editable="NO" alignment="right" title="Text" id="filesOutlinesizeCell">
+    <font key="font" metaFont="system"/>
+    <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
+    <color key="backgroundColor" name="controlColor" catalog="System" colorSpace="catalog"/>
+  </textFieldCell>
+  <tableColumnResizingMask key="resizingMask" resizeWithTable="YES" userResizable="YES"/>
+</tableColumn>
+        </tableColumns>
+        <connections>
+          <outlet property="dataSource" destination="-2" id="filesOutlineDataSource"/>
+          <outlet property="delegate" destination="-2" id="filesOutlineDelegate"/>
+          <outlet property="menu" destination="filesMenu" id="filesOutlineMenuOutlet"/>
+        </connections>
+      </outlineView>
+    </subviews>
+  </clipView>
+  <scroller key="horizontalScroller" hidden="YES" wantsLayer="YES" verticalHuggingPriority="750" horizontal="YES" id="filesOutlineHScroller">
+    <rect key="frame" x="1" y="576" width="536" height="15"/>
+    <autoresizingMask key="autoresizingMask"/>
+  </scroller>
+  <scroller key="verticalScroller" hidden="YES" wantsLayer="YES" verticalHuggingPriority="750" horizontal="NO" id="filesOutlineVScroller">
+    <rect key="frame" x="522" y="24" width="15" height="567"/>
+    <autoresizingMask key="autoresizingMask"/>
+  </scroller>
+  <tableHeaderView key="headerView" wantsLayer="YES" id="filesOutlineHeader">
+    <rect key="frame" x="0.0" y="0.0" width="536" height="23"/>
+    <autoresizingMask key="autoresizingMask"/>
+  </tableHeaderView>
+</scrollView>
+  </subviews>
+</customView>
+  </subviews>
+  <holdingPriorities>
+    <real value="250"/><real value="250"/>
+  </holdingPriorities>
+</splitView>
+<button verticalHuggingPriority="750" identifier="downloadButton" id="downloadButton">
+  <rect key="frame" x="12" y="6" width="124" height="32"/>
+  <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMaxY="YES"/>
+  <buttonCell key="cell" type="push" title="Download" bezelStyle="rounded" alignment="center" borderStyle="border" imageScaling="proportionallyDown" inset="2" id="downloadButtonCell">
+    <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
+    <font key="font" metaFont="system"/>
+    
+  </buttonCell>
+  <connections><action selector="downloadSelected:" target="-2" id="downloadButtonAction"/></connections>
+</button>
+<button verticalHuggingPriority="750" identifier="recycleButton" id="recycleButton">
+  <rect key="frame" x="12" y="6" width="124" height="32"/>
+  <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMaxY="YES"/>
+  <buttonCell key="cell" type="push" title="Move to Bin…" bezelStyle="rounded" alignment="center" borderStyle="border" imageScaling="proportionallyDown" inset="2" id="recycleButtonCell">
+    <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
+    <font key="font" metaFont="system"/>
+    
+  </buttonCell>
+  <connections><action selector="recycle:" target="-2" id="recycleButtonAction"/></connections>
+</button>
+<button verticalHuggingPriority="750" identifier="ignoreButton" id="ignoreButton">
+  <rect key="frame" x="138" y="6" width="130" height="32"/>
+  <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMaxY="YES"/>
+  <buttonCell key="cell" type="push" title="Ignore" bezelStyle="rounded" alignment="center" borderStyle="border" imageScaling="proportionallyDown" inset="2" id="ignoreButtonCell">
+    <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
+    <font key="font" metaFont="system"/>
+    
+  </buttonCell>
+  <connections><action selector="ignore:" target="-2" id="ignoreButtonAction"/></connections>
+</button>
+<button verticalHuggingPriority="750" identifier="verifyButton" id="verifyButton">
+  <rect key="frame" x="270" y="6" width="90" height="32"/>
+  <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMaxY="YES"/>
+  <buttonCell key="cell" type="push" title="Verify" bezelStyle="rounded" alignment="center" borderStyle="border" imageScaling="proportionallyDown" inset="2" id="verifyButtonCell">
+    <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
+    <font key="font" metaFont="system"/>
+    
+  </buttonCell>
+  <connections><action selector="verify:" target="-2" id="verifyButtonAction"/></connections>
+</button>
+<button verticalHuggingPriority="750" identifier="primaryButton" id="primaryButton">
+  <rect key="frame" x="697" y="6" width="190" height="32"/>
+  <autoresizingMask key="autoresizingMask" flexibleMinX="YES" flexibleMaxY="YES"/>
+  <buttonCell key="cell" type="push" title="Update All" bezelStyle="rounded" alignment="center" borderStyle="border" imageScaling="proportionallyDown" inset="2" id="primaryButtonCell">
+    <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
+    <font key="font" metaFont="system"/>
+    
+  </buttonCell>
+  <connections><action selector="primaryAction:" target="-2" id="primaryButtonAction"/></connections>
+</button>
+  </subviews>
+</customView>
+<customView hidden="YES" identifier="downloadsPage" id="downloadsPage">
+  <rect key="frame" x="0" y="0" width="899" height="632"/>
+  <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
+  <subviews>
+<scrollView autohidesScrollers="YES" horizontalLineScroll="19" horizontalPageScroll="10" verticalLineScroll="19" verticalPageScroll="10" usesPredominantAxisScrolling="NO" identifier="queueTableScroll" id="queueTableScroll">
+  <rect key="frame" x="0" y="40" width="899" height="592"/>
+  <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
+  <clipView key="contentView" id="queueTableClip">
+    <rect key="frame" x="1" y="1" width="897" height="590"/>
+    <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
+    <subviews>
+      <tableView verticalHuggingPriority="750" allowsExpansionToolTips="YES" columnAutoresizingStyle="lastColumnOnly" columnSelection="NO" headerView="queueTableHeader" alternatingRowBackgroundColors="YES" autosaveColumns="NO" identifier="queueTable" id="queueTable">
+        <rect key="frame" x="0.0" y="0.0" width="897" height="567"/>
+        <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
+        <size key="intercellSpacing" width="3" height="2"/>
+        <color key="backgroundColor" name="controlBackgroundColor" catalog="System" colorSpace="catalog"/>
+        <color key="gridColor" name="gridColor" catalog="System" colorSpace="catalog"/>
+        <tableColumns>
+<tableColumn identifier="title" width="190" minWidth="30" maxWidth="2000" id="queueTabletitleColumn">
+  <tableHeaderCell key="headerCell" lineBreakMode="truncatingTail" borderStyle="border" alignment="left" title="Game">
+    <font key="font" metaFont="system"/>
+    <color key="textColor" name="headerTextColor" catalog="System" colorSpace="catalog"/>
+    <color key="backgroundColor" name="headerColor" catalog="System" colorSpace="catalog"/>
+  </tableHeaderCell>
+  <textFieldCell key="dataCell" lineBreakMode="truncatingTail" selectable="YES" editable="NO" alignment="left" title="Text" id="queueTabletitleCell">
+    <font key="font" metaFont="system"/>
+    <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
+    <color key="backgroundColor" name="controlColor" catalog="System" colorSpace="catalog"/>
+  </textFieldCell>
+  <tableColumnResizingMask key="resizingMask" resizeWithTable="YES" userResizable="YES"/>
+</tableColumn>
+<tableColumn identifier="set" width="280" minWidth="30" maxWidth="2000" id="queueTablesetColumn">
+  <tableHeaderCell key="headerCell" lineBreakMode="truncatingTail" borderStyle="border" alignment="left" title="Installer">
+    <font key="font" metaFont="system"/>
+    <color key="textColor" name="headerTextColor" catalog="System" colorSpace="catalog"/>
+    <color key="backgroundColor" name="headerColor" catalog="System" colorSpace="catalog"/>
+  </tableHeaderCell>
+  <textFieldCell key="dataCell" lineBreakMode="truncatingTail" selectable="YES" editable="NO" alignment="left" title="Text" id="queueTablesetCell">
+    <font key="font" metaFont="system"/>
+    <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
+    <color key="backgroundColor" name="controlColor" catalog="System" colorSpace="catalog"/>
+  </textFieldCell>
+  <tableColumnResizingMask key="resizingMask" resizeWithTable="YES" userResizable="YES"/>
+</tableColumn>
+<tableColumn identifier="state" width="90" minWidth="30" maxWidth="2000" id="queueTablestateColumn">
+  <tableHeaderCell key="headerCell" lineBreakMode="truncatingTail" borderStyle="border" alignment="left" title="State">
+    <font key="font" metaFont="system"/>
+    <color key="textColor" name="headerTextColor" catalog="System" colorSpace="catalog"/>
+    <color key="backgroundColor" name="headerColor" catalog="System" colorSpace="catalog"/>
+  </tableHeaderCell>
+  <textFieldCell key="dataCell" lineBreakMode="truncatingTail" selectable="YES" editable="NO" alignment="left" title="Text" id="queueTablestateCell">
+    <font key="font" metaFont="system"/>
+    <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
+    <color key="backgroundColor" name="controlColor" catalog="System" colorSpace="catalog"/>
+  </textFieldCell>
+  <tableColumnResizingMask key="resizingMask" resizeWithTable="YES" userResizable="YES"/>
+</tableColumn>
+<tableColumn identifier="progress" width="200" minWidth="30" maxWidth="2000" id="queueTableprogressColumn">
+  <tableHeaderCell key="headerCell" lineBreakMode="truncatingTail" borderStyle="border" alignment="left" title="Progress">
+    <font key="font" metaFont="system"/>
+    <color key="textColor" name="headerTextColor" catalog="System" colorSpace="catalog"/>
+    <color key="backgroundColor" name="headerColor" catalog="System" colorSpace="catalog"/>
+  </tableHeaderCell>
+  <textFieldCell key="dataCell" lineBreakMode="truncatingTail" selectable="YES" editable="NO" alignment="left" title="Text" id="queueTableprogressCell">
+    <font key="font" metaFont="system"/>
+    <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
+    <color key="backgroundColor" name="controlColor" catalog="System" colorSpace="catalog"/>
+  </textFieldCell>
+  <tableColumnResizingMask key="resizingMask" resizeWithTable="YES" userResizable="YES"/>
+</tableColumn>
+<tableColumn identifier="why" width="120" minWidth="30" maxWidth="2000" id="queueTablewhyColumn">
+  <tableHeaderCell key="headerCell" lineBreakMode="truncatingTail" borderStyle="border" alignment="left" title="Details">
+    <font key="font" metaFont="system"/>
+    <color key="textColor" name="headerTextColor" catalog="System" colorSpace="catalog"/>
+    <color key="backgroundColor" name="headerColor" catalog="System" colorSpace="catalog"/>
+  </tableHeaderCell>
+  <textFieldCell key="dataCell" lineBreakMode="truncatingTail" selectable="YES" editable="NO" alignment="left" title="Text" id="queueTablewhyCell">
+    <font key="font" metaFont="system"/>
+    <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
+    <color key="backgroundColor" name="controlColor" catalog="System" colorSpace="catalog"/>
+  </textFieldCell>
+  <tableColumnResizingMask key="resizingMask" resizeWithTable="YES" userResizable="YES"/>
+</tableColumn>
+        </tableColumns>
+        <connections>
+          <outlet property="dataSource" destination="-2" id="queueTableDataSource"/>
+          <outlet property="delegate" destination="-2" id="queueTableDelegate"/>
+          <outlet property="menu" destination="queueMenu" id="queueTableMenuOutlet"/>
+        </connections>
+      </tableView>
+    </subviews>
+  </clipView>
+  <scroller key="horizontalScroller" hidden="YES" wantsLayer="YES" verticalHuggingPriority="750" horizontal="YES" id="queueTableHScroller">
+    <rect key="frame" x="1" y="576" width="897" height="15"/>
+    <autoresizingMask key="autoresizingMask"/>
+  </scroller>
+  <scroller key="verticalScroller" hidden="YES" wantsLayer="YES" verticalHuggingPriority="750" horizontal="NO" id="queueTableVScroller">
+    <rect key="frame" x="883" y="24" width="15" height="567"/>
+    <autoresizingMask key="autoresizingMask"/>
+  </scroller>
+  <tableHeaderView key="headerView" wantsLayer="YES" id="queueTableHeader">
+    <rect key="frame" x="0.0" y="0.0" width="897" height="23"/>
+    <autoresizingMask key="autoresizingMask"/>
+  </tableHeaderView>
+</scrollView>
+<button verticalHuggingPriority="750" identifier="pauseButton" id="pauseButton">
+  <rect key="frame" x="12" y="6" width="100" height="32"/>
+  <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMaxY="YES"/>
+  <buttonCell key="cell" type="push" title="Pause" bezelStyle="rounded" alignment="center" borderStyle="border" imageScaling="proportionallyDown" inset="2" id="pauseButtonCell">
+    <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
+    <font key="font" metaFont="system"/>
+    
+  </buttonCell>
+  <connections><action selector="pauseItem:" target="-2" id="pauseButtonAction"/></connections>
+</button>
+<button verticalHuggingPriority="750" identifier="retryButton" id="retryButton">
+  <rect key="frame" x="114" y="6" width="90" height="32"/>
+  <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMaxY="YES"/>
+  <buttonCell key="cell" type="push" title="Retry" bezelStyle="rounded" alignment="center" borderStyle="border" imageScaling="proportionallyDown" inset="2" id="retryButtonCell">
+    <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
+    <font key="font" metaFont="system"/>
+    
+  </buttonCell>
+  <connections><action selector="retryItem:" target="-2" id="retryButtonAction"/></connections>
+</button>
+<button verticalHuggingPriority="750" identifier="removeButton" id="removeButton">
+  <rect key="frame" x="206" y="6" width="100" height="32"/>
+  <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMaxY="YES"/>
+  <buttonCell key="cell" type="push" title="Remove" bezelStyle="rounded" alignment="center" borderStyle="border" imageScaling="proportionallyDown" inset="2" id="removeButtonCell">
+    <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
+    <font key="font" metaFont="system"/>
+    
+  </buttonCell>
+  <connections><action selector="removeItem:" target="-2" id="removeButtonAction"/></connections>
+</button>
+<button verticalHuggingPriority="750" identifier="clearButton" id="clearButton">
+  <rect key="frame" x="615" y="6" width="140" height="32"/>
+  <autoresizingMask key="autoresizingMask" flexibleMinX="YES" flexibleMaxY="YES"/>
+  <buttonCell key="cell" type="push" title="Clear Finished" bezelStyle="rounded" alignment="center" borderStyle="border" imageScaling="proportionallyDown" inset="2" id="clearButtonCell">
+    <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
+    <font key="font" metaFont="system"/>
+    
+  </buttonCell>
+  <connections><action selector="clearDone:" target="-2" id="clearButtonAction"/></connections>
+</button>
+<button verticalHuggingPriority="750" identifier="pauseAllButton" id="pauseAllButton">
+  <rect key="frame" x="757" y="6" width="130" height="32"/>
+  <autoresizingMask key="autoresizingMask" flexibleMinX="YES" flexibleMaxY="YES"/>
+  <buttonCell key="cell" type="push" title="Pause All" bezelStyle="rounded" alignment="center" borderStyle="border" imageScaling="proportionallyDown" inset="2" id="pauseAllButtonCell">
+    <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
+    <font key="font" metaFont="system"/>
+    
+  </buttonCell>
+  <connections><action selector="pauseAll:" target="-2" id="pauseAllButtonAction"/></connections>
+</button>
+  </subviews>
+</customView>
+<customView hidden="YES" identifier="activityPage" id="activityPage">
+  <rect key="frame" x="0" y="0" width="899" height="632"/>
+  <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
+  <subviews>
+<splitView arrangesAllSubviews="NO" dividerStyle="thin" identifier="activitySplit" id="activitySplit">
+  <rect key="frame" x="0" y="0" width="899" height="632"/>
+  <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
+  <subviews>
+<customView identifier="activitySplitPane0" id="activitySplitPane0">
+  <rect key="frame" x="0" y="0" width="899" height="220"/>
+  <autoresizingMask key="autoresizingMask"/>
+  <subviews>
+<scrollView autohidesScrollers="YES" horizontalLineScroll="19" horizontalPageScroll="10" verticalLineScroll="19" verticalPageScroll="10" usesPredominantAxisScrolling="NO" identifier="activitiesTableScroll" id="activitiesTableScroll">
+  <rect key="frame" x="0" y="0" width="899" height="220"/>
+  <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
+  <clipView key="contentView" id="activitiesTableClip">
+    <rect key="frame" x="1" y="1" width="897" height="218"/>
+    <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
+    <subviews>
+      <tableView verticalHuggingPriority="750" allowsExpansionToolTips="YES" columnAutoresizingStyle="lastColumnOnly" columnSelection="NO" headerView="activitiesTableHeader" alternatingRowBackgroundColors="YES" autosaveColumns="NO" identifier="activitiesTable" id="activitiesTable">
+        <rect key="frame" x="0.0" y="0.0" width="897" height="195"/>
+        <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
+        <size key="intercellSpacing" width="3" height="2"/>
+        <color key="backgroundColor" name="controlBackgroundColor" catalog="System" colorSpace="catalog"/>
+        <color key="gridColor" name="gridColor" catalog="System" colorSpace="catalog"/>
+        <tableColumns>
+<tableColumn identifier="startedAt" width="170" minWidth="30" maxWidth="2000" id="activitiesTablestartedAtColumn">
+  <tableHeaderCell key="headerCell" lineBreakMode="truncatingTail" borderStyle="border" alignment="left" title="Started">
+    <font key="font" metaFont="system"/>
+    <color key="textColor" name="headerTextColor" catalog="System" colorSpace="catalog"/>
+    <color key="backgroundColor" name="headerColor" catalog="System" colorSpace="catalog"/>
+  </tableHeaderCell>
+  <textFieldCell key="dataCell" lineBreakMode="truncatingTail" selectable="YES" editable="NO" alignment="left" title="Text" id="activitiesTablestartedAtCell">
+    <font key="font" metaFont="system"/>
+    <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
+    <color key="backgroundColor" name="controlColor" catalog="System" colorSpace="catalog"/>
+  </textFieldCell>
+  <tableColumnResizingMask key="resizingMask" resizeWithTable="YES" userResizable="YES"/>
+</tableColumn>
+<tableColumn identifier="kind" width="100" minWidth="30" maxWidth="2000" id="activitiesTablekindColumn">
+  <tableHeaderCell key="headerCell" lineBreakMode="truncatingTail" borderStyle="border" alignment="left" title="Activity">
+    <font key="font" metaFont="system"/>
+    <color key="textColor" name="headerTextColor" catalog="System" colorSpace="catalog"/>
+    <color key="backgroundColor" name="headerColor" catalog="System" colorSpace="catalog"/>
+  </tableHeaderCell>
+  <textFieldCell key="dataCell" lineBreakMode="truncatingTail" selectable="YES" editable="NO" alignment="left" title="Text" id="activitiesTablekindCell">
+    <font key="font" metaFont="system"/>
+    <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
+    <color key="backgroundColor" name="controlColor" catalog="System" colorSpace="catalog"/>
+  </textFieldCell>
+  <tableColumnResizingMask key="resizingMask" resizeWithTable="YES" userResizable="YES"/>
+</tableColumn>
+<tableColumn identifier="state" width="90" minWidth="30" maxWidth="2000" id="activitiesTablestateColumn">
+  <tableHeaderCell key="headerCell" lineBreakMode="truncatingTail" borderStyle="border" alignment="left" title="State">
+    <font key="font" metaFont="system"/>
+    <color key="textColor" name="headerTextColor" catalog="System" colorSpace="catalog"/>
+    <color key="backgroundColor" name="headerColor" catalog="System" colorSpace="catalog"/>
+  </tableHeaderCell>
+  <textFieldCell key="dataCell" lineBreakMode="truncatingTail" selectable="YES" editable="NO" alignment="left" title="Text" id="activitiesTablestateCell">
+    <font key="font" metaFont="system"/>
+    <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
+    <color key="backgroundColor" name="controlColor" catalog="System" colorSpace="catalog"/>
+  </textFieldCell>
+  <tableColumnResizingMask key="resizingMask" resizeWithTable="YES" userResizable="YES"/>
+</tableColumn>
+<tableColumn identifier="stage" width="400" minWidth="30" maxWidth="2000" id="activitiesTablestageColumn">
+  <tableHeaderCell key="headerCell" lineBreakMode="truncatingTail" borderStyle="border" alignment="left" title="Progress">
+    <font key="font" metaFont="system"/>
+    <color key="textColor" name="headerTextColor" catalog="System" colorSpace="catalog"/>
+    <color key="backgroundColor" name="headerColor" catalog="System" colorSpace="catalog"/>
+  </tableHeaderCell>
+  <textFieldCell key="dataCell" lineBreakMode="truncatingTail" selectable="YES" editable="NO" alignment="left" title="Text" id="activitiesTablestageCell">
+    <font key="font" metaFont="system"/>
+    <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
+    <color key="backgroundColor" name="controlColor" catalog="System" colorSpace="catalog"/>
+  </textFieldCell>
+  <tableColumnResizingMask key="resizingMask" resizeWithTable="YES" userResizable="YES"/>
+</tableColumn>
+        </tableColumns>
+        <connections>
+          <outlet property="dataSource" destination="-2" id="activitiesTableDataSource"/>
+          <outlet property="delegate" destination="-2" id="activitiesTableDelegate"/>
+        </connections>
+      </tableView>
+    </subviews>
+  </clipView>
+  <scroller key="horizontalScroller" hidden="YES" wantsLayer="YES" verticalHuggingPriority="750" horizontal="YES" id="activitiesTableHScroller">
+    <rect key="frame" x="1" y="204" width="897" height="15"/>
+    <autoresizingMask key="autoresizingMask"/>
+  </scroller>
+  <scroller key="verticalScroller" hidden="YES" wantsLayer="YES" verticalHuggingPriority="750" horizontal="NO" id="activitiesTableVScroller">
+    <rect key="frame" x="883" y="24" width="15" height="195"/>
+    <autoresizingMask key="autoresizingMask"/>
+  </scroller>
+  <tableHeaderView key="headerView" wantsLayer="YES" id="activitiesTableHeader">
+    <rect key="frame" x="0.0" y="0.0" width="897" height="23"/>
+    <autoresizingMask key="autoresizingMask"/>
+  </tableHeaderView>
+</scrollView>
+  </subviews>
+</customView>
+<customView identifier="activitySplitPane1" id="activitySplitPane1">
+  <rect key="frame" x="0" y="221" width="899" height="411"/>
+  <autoresizingMask key="autoresizingMask"/>
+  <subviews>
+<scrollView borderType="none" horizontalLineScroll="10" horizontalPageScroll="10" verticalLineScroll="10" verticalPageScroll="10" hasHorizontalScroller="NO" usesPredominantAxisScrolling="NO" identifier="reportViewScroll" id="reportViewScroll">
+  <rect key="frame" x="0" y="0" width="899" height="411"/>
+  <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
+  <clipView key="contentView" drawsBackground="NO" id="reportViewClip">
+    <rect key="frame" x="0" y="0" width="899" height="411"/>
+    <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
+    <subviews>
+      <textView editable="NO" importsGraphics="NO" richText="NO" verticallyResizable="YES" usesFontPanel="NO" findStyle="panel" allowsUndo="NO" textCompletion="NO" spellingCorrection="NO" smartInsertDelete="NO" identifier="reportView" id="reportView">
+        <rect key="frame" x="0.0" y="0.0" width="899" height="411"/>
+        <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
+        <color key="textColor" name="textColor" catalog="System" colorSpace="catalog"/>
+        <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog"/>
+        <size key="minSize" width="899" height="411"/>
+        <size key="maxSize" width="10000" height="10000000"/>
+      </textView>
+    </subviews>
+  </clipView>
+  <scroller key="horizontalScroller" hidden="YES" wantsLayer="YES" verticalHuggingPriority="750" horizontal="YES" id="reportViewHScroller">
+    <rect key="frame" x="-100" y="-100" width="87" height="18"/>
+    <autoresizingMask key="autoresizingMask"/>
+  </scroller>
+  <scroller key="verticalScroller" wantsLayer="YES" verticalHuggingPriority="750" horizontal="NO" id="reportViewVScroller">
+    <rect key="frame" x="884" y="0" width="15" height="411"/>
+    <autoresizingMask key="autoresizingMask"/>
+  </scroller>
+</scrollView>
+  </subviews>
+</customView>
+  </subviews>
+  <holdingPriorities>
+    <real value="250"/><real value="250"/>
+  </holdingPriorities>
+</splitView>
+  </subviews>
+</customView>
+  </subviews>
+</customView>
+  </subviews>
+  <holdingPriorities>
+    <real value="260"/><real value="250"/>
+  </holdingPriorities>
+  <connections><outlet property="delegate" destination="-2" id="mainSplitDelegate"/></connections>
+</splitView>
+<textField horizontalHuggingPriority="251" verticalHuggingPriority="750" identifier="accountField" id="accountField">
+  <rect key="frame" x="12" y="6" width="906" height="16"/>
+  <autoresizingMask key="autoresizingMask" widthSizable="YES" flexibleMaxY="YES"/>
+  <textFieldCell key="cell" lineBreakMode="truncatingTail" selectable="YES" title="Not connected" id="accountFieldCell">
+    <font key="font" metaFont="smallSystem"/>
+    <color key="textColor" name="secondaryLabelColor" catalog="System" colorSpace="catalog"/>
+    <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog"/>
+  </textFieldCell>
+</textField>
+<button verticalHuggingPriority="750" identifier="gogButton" id="gogButton">
+  <rect key="frame" x="928" y="3" width="160" height="22"/>
+  <autoresizingMask key="autoresizingMask" flexibleMinX="YES" flexibleMaxY="YES"/>
+  <buttonCell key="cell" type="push" title="Sign In to GOG…" bezelStyle="rounded" alignment="center" controlSize="small" borderStyle="border" imageScaling="proportionallyDown" inset="2" id="gogButtonCell">
+    <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
+    <font key="font" metaFont="smallSystem"/>
+    
+  </buttonCell>
+  <connections><action selector="signInToGOG:" target="-2" id="gogButtonAction"/></connections>
+</button>
+    </subviews>
+  </view>
+<toolbar key="toolbar" implicitIdentifier="GOGManager-Main-Toolbar" autosavesConfiguration="YES" allowsUserCustomization="YES" displayMode="iconOnly" sizeMode="regular" id="toolbar">
+  <allowedToolbarItems>
+<toolbarItem implicitItemIdentifier="toolbarSync" label="Sync" paletteLabel="Sync" id="toolbarSync">
+  <nil key="toolTip"/>
+  <size key="minSize" width="70" height="24"/>
+  <size key="maxSize" width="70" height="24"/>
+  <button key="view" verticalHuggingPriority="750" identifier="syncButton" id="syncButton">
+  <rect key="frame" x="0" y="0" width="70" height="24"/>
+  <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
+  <buttonCell key="cell" type="push" title="Sync" bezelStyle="texturedRounded" alignment="center" borderStyle="border" imageScaling="proportionallyDown" inset="2" id="syncButtonCell">
+    <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
+    <font key="font" metaFont="system"/>
+    
+  </buttonCell>
+  <connections><action selector="sync:" target="-2" id="syncButtonAction"/></connections>
+</button>
+</toolbarItem>
+<toolbarItem implicitItemIdentifier="toolbarScan" label="Scan Folder" paletteLabel="Scan Folder" id="toolbarScan">
+  <nil key="toolTip"/>
+  <size key="minSize" width="100" height="24"/>
+  <size key="maxSize" width="100" height="24"/>
+  <button key="view" verticalHuggingPriority="750" identifier="scanButton" id="scanButton">
+  <rect key="frame" x="0" y="0" width="100" height="24"/>
+  <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
+  <buttonCell key="cell" type="push" title="Scan Folder" bezelStyle="texturedRounded" alignment="center" borderStyle="border" imageScaling="proportionallyDown" inset="2" id="scanButtonCell">
+    <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
+    <font key="font" metaFont="system"/>
+    
+  </buttonCell>
+  <connections><action selector="scan:" target="-2" id="scanButtonAction"/></connections>
+</button>
+</toolbarItem>
+<toolbarItem implicitItemIdentifier="toolbarProgress" label="Progress" paletteLabel="Progress" id="toolbarProgress">
+  <nil key="toolTip"/>
+  <size key="minSize" width="16" height="16"/>
+  <size key="maxSize" width="16" height="16"/>
+  <progressIndicator key="view" wantsLayer="YES" horizontalHuggingPriority="750" verticalHuggingPriority="750" maxValue="100" displayedWhenStopped="NO" bezeled="NO" indeterminate="YES" controlSize="small" style="spinning" identifier="progress" id="progress">
+  <rect key="frame" x="0" y="0" width="16" height="16"/>
+  <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
+</progressIndicator>
+</toolbarItem>
+<toolbarItem implicitItemIdentifier="toolbarActivity" label="Activity" paletteLabel="Activity" id="toolbarActivity">
+  <nil key="toolTip"/>
+  <size key="minSize" width="200" height="17"/>
+  <size key="maxSize" width="520" height="17"/>
+  <textField key="view" horizontalHuggingPriority="251" verticalHuggingPriority="750" identifier="statusField" id="statusField">
+  <rect key="frame" x="0" y="0" width="420" height="17"/>
+  <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
+  <textFieldCell key="cell" lineBreakMode="truncatingTail" alignment="center" title="Not connected" id="statusFieldCell">
+    <font key="font" metaFont="system"/>
+    <color key="textColor" name="secondaryLabelColor" catalog="System" colorSpace="catalog"/>
+    <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog"/>
+  </textFieldCell>
+</textField>
+</toolbarItem>
+<toolbarItem implicitItemIdentifier="toolbarSearch" label="Search" paletteLabel="Search" id="toolbarSearch">
+  <nil key="toolTip"/>
+  <size key="minSize" width="140" height="22"/>
+  <size key="maxSize" width="260" height="22"/>
+  <searchField key="view" wantsLayer="YES" verticalHuggingPriority="750" identifier="searchField" id="searchField">
+  <rect key="frame" x="0" y="0" width="200" height="22"/>
+  <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
+  <searchFieldCell key="cell" scrollable="YES" lineBreakMode="clipping" selectable="YES" editable="YES" borderStyle="bezel" placeholderString="Search" usesSingleLineMode="YES" bezelStyle="round" sendsSearchStringImmediately="YES" id="searchFieldCell">
+    <font key="font" metaFont="system"/>
+    <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
+    <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog"/>
+  </searchFieldCell>
+  <connections><action selector="search:" target="-2" id="searchFieldAction"/></connections>
+</searchField>
+</toolbarItem>
+    <toolbarItem implicitItemIdentifier="NSToolbarFlexibleSpaceItem" id="toolbarFlex1"/>
+    <toolbarItem implicitItemIdentifier="NSToolbarFlexibleSpaceItem" id="toolbarFlex2"/>
+    <toolbarItem implicitItemIdentifier="NSToolbarSpaceItem" id="toolbarSpace"/>
+  </allowedToolbarItems>
+  <defaultToolbarItems>
+<toolbarItem reference="toolbarSync"/>
+<toolbarItem reference="toolbarScan"/>
+<toolbarItem reference="toolbarFlex1"/>
+<toolbarItem reference="toolbarProgress"/>
+<toolbarItem reference="toolbarActivity"/>
+<toolbarItem reference="toolbarFlex2"/>
+<toolbarItem reference="toolbarSearch"/>
+  </defaultToolbarItems>
+</toolbar>
+  <connections><outlet property="delegate" destination="-2" id="mainWindowDelegate"/></connections>
+  <point key="canvasLocation" x="0" y="0"/>
+</window>
+<menu id="gamesMenu" userLabel="gamesMenu">
+  <items>
+<menuItem title="Download" keyEquivalent="" id="gamesDownload">
+  <connections><action selector="downloadSelected:" target="-2" id="gamesDownloadAction"/></connections>
+</menuItem>
+<menuItem title="Verify Files" keyEquivalent="" id="gamesVerify">
+  <connections><action selector="verify:" target="-2" id="gamesVerifyAction"/></connections>
+</menuItem>
+<menuItem isSeparatorItem="YES" id="gamesSep"/>
+<menuItem title="Ignore Game" keyEquivalent="" id="gamesIgnore">
+  <connections><action selector="ignore:" target="-2" id="gamesIgnoreAction"/></connections>
+</menuItem>
+<menuItem title="Move Old Installers to Bin…" keyEquivalent="" id="gamesRecycle">
+  <connections><action selector="recycle:" target="-2" id="gamesRecycleAction"/></connections>
+</menuItem>
+  </items>
+  <connections><outlet property="delegate" destination="-2" id="gamesMenuDelegate"/></connections>
+</menu>
+<menu id="filesMenu" userLabel="filesMenu">
+  <items>
+<menuItem title="Download" keyEquivalent="" id="filesDownload">
+  <connections><action selector="downloadSelected:" target="-2" id="filesDownloadAction"/></connections>
+</menuItem>
+<menuItem title="Move to Bin…" keyEquivalent="" id="filesRecycle">
+  <connections><action selector="recycle:" target="-2" id="filesRecycleAction"/></connections>
+</menuItem>
+  </items>
+  <connections><outlet property="delegate" destination="-2" id="filesMenuDelegate"/></connections>
+</menu>
+<menu id="queueMenu" userLabel="queueMenu">
+  <items>
+<menuItem title="Pause Download" keyEquivalent="" id="queuePause">
+  <connections><action selector="pauseItem:" target="-2" id="queuePauseAction"/></connections>
+</menuItem>
+<menuItem title="Retry Download" keyEquivalent="" id="queueRetry">
+  <connections><action selector="retryItem:" target="-2" id="queueRetryAction"/></connections>
+</menuItem>
+<menuItem isSeparatorItem="YES" id="queueSep"/>
+<menuItem title="Remove Download" keyEquivalent="" id="queueRemove">
+  <connections><action selector="removeItem:" target="-2" id="queueRemoveAction"/></connections>
+</menuItem>
+  </items>
+  <connections><outlet property="delegate" destination="-2" id="queueMenuDelegate"/></connections>
+</menu>
+  </objects>
+</document>

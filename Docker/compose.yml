@@ -1,0 +1,32 @@
+# gogmanager-server over a folder of the host running the stack: a local
+# disk, or a NAS share the host mounts itself (fstab), as a Compose stack:
+# `docker compose -f Docker/compose.yml up -d`, or pasted into Portainer's
+# Stacks → Add stack with the variables below set under Environment
+# variables.
+#
+#   GM_LIBRARY_PATH  the installers folder on the host: /mnt/games/GOG
+#   HOST_PORT        the port the app connects to (8080)
+#   GM_IMAGE         the image, if not the released one
+#   GM_PULL          never, for an image loaded by hand (Portainer's Images →
+#                    Import): nothing to pull it from. Otherwise always, so
+#                    redeploying takes the latest release.
+#
+# The server runs as user 10001: the folder must be writable by it. A
+# share mounted with uid=10001,gid=10001 is (docs/SERVER.md). For Docker to
+# mount the share itself instead, Docker/compose.smb.yml.
+#
+# This is free and unencumbered software released into the public domain.
+
+services:
+  gogmanager:
+    image: ${GM_IMAGE:-ghcr.io/ashalkhakov/gogmanager-server:latest}
+    pull_policy: ${GM_PULL:-always}
+    restart: unless-stopped
+    ports:
+      - "${HOST_PORT:-8080}:8080"
+    volumes:
+      - data:/data
+      - ${GM_LIBRARY_PATH:?set GM_LIBRARY_PATH to the installers folder}:/library
+
+volumes:
+  data:

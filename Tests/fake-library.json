@@ -1,0 +1,39 @@
+{
+  "games": [
+    {"id": 1001, "title": "Ashen Reach", "slug": "ashen_reach", "files": [
+      {"manualUrl": "/downloads/ashen_reach/en1installer0", "name": "Ashen Reach", "os": "windows", "lang": "English", "version": "1.4.2",
+       "filename": "setup_ashen_reach_1.4.2_(71230).exe", "bytes": 1400000, "seed": 1, "built": "2024-06-02 14:05:11"},
+      {"manualUrl": "/downloads/ashen_reach/en1installer1", "name": "Ashen Reach", "os": "windows", "lang": "English", "version": "1.4.2",
+       "filename": "setup_ashen_reach_1.4.2_(71230)-1.bin", "bytes": 12582912, "seed": 2, "built": "2024-06-02 14:05:11"},
+      {"manualUrl": "/downloads/ashen_reach/en3installer0", "name": "Ashen Reach", "os": "linux", "lang": "English", "version": "1.4.2",
+       "filename": "ashen_reach_1_4_2_71230.sh", "bytes": 600000, "seed": 3},
+      {"manualUrl": "/downloads/ashen_reach/de1installer0", "name": "Ashen Reach", "os": "windows", "lang": "Deutsch", "version": "1.4.2",
+       "filename": "setup_ashen_reach_1.4.2_(german)_(71230).exe", "bytes": 1400000, "seed": 4},
+      {"manualUrl": "/downloads/ashen_reach/en1patch1", "name": "Ashen Reach patch", "os": "windows", "lang": "English", "version": "1.4.2",
+       "filename": "patch_ashen_reach_1.4.1_to_1.4.2.exe", "bytes": 300000, "seed": 5},
+      {"manualUrl": "/downloads/ashen_reach/61001", "name": "Manual", "extra": true, "type": "manuals",
+       "filename": "ashen_reach_manual.pdf", "bytes": 240000, "seed": 6},
+      {"manualUrl": "/downloads/ashen_reach/61002", "name": "Soundtrack (MP3)", "extra": true, "type": "audio",
+       "filename": "ashen_reach_ost_mp3.zip", "bytes": 300000, "seed": 7}
+    ]},
+    {"id": 1002, "title": "The Brass Lantern", "slug": "the_brass_lantern", "files": [
+      {"manualUrl": "/downloads/the_brass_lantern/en1installer0", "name": "The Brass Lantern", "os": "windows", "lang": "English", "version": "2.1",
+       "filename": "setup_the_brass_lantern_2.1.exe", "bytes": 320000, "seed": 8}
+    ]},
+    {"id": 1003, "title": "Kestrel Run", "slug": "kestrel_run", "files": [
+      {"manualUrl": "/downloads/kestrel_run/en1installer0", "name": "Kestrel Run", "os": "windows", "lang": "English", "version": "1.0",
+       "filename": "setup_kestrel_run_1.0.exe", "bytes": 120000, "seed": 9}
+    ], "dlcs": [
+      {"title": "Kestrel Run: Night Shift", "files": [
+        {"manualUrl": "/downloads/kestrel_run_night_shift/en1installer0", "name": "Kestrel Run: Night Shift", "os": "windows", "lang": "English",
+         "version": "1.0", "filename": "setup_kestrel_run_night_shift_1.0.exe", "bytes": 60000, "seed": 10}
+      ]}
+    ]},
+    {"id": 1004, "title": "Drowned Choir", "slug": "drowned_choir", "files": [
+      {"manualUrl": "/downloads/drowned_choir/en1installer0", "name": "Drowned Choir", "os": "windows", "lang": "English", "version": "1.2",
+       "filename": "setup_drowned_choir_1.2.exe", "bytes": 50000, "seed": 11, "gone": true}
+    ]}
+  ],
+  "ownedExtra": [2001],
+  "requires": {"2001": [1003]}
+}

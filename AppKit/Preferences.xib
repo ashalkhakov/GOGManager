@@ -1,0 +1,343 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<document type="com.apple.InterfaceBuilder3.Cocoa.XIB" version="3.0" toolsVersion="24127" targetRuntime="MacOSX.Cocoa" propertyAccessControl="none" customObjectInstantitationMethod="direct">
+  <dependencies>
+    <deployment identifier="macosx"/>
+    <plugIn identifier="com.apple.InterfaceBuilder.CocoaPlugin" version="24127"/>
+  </dependencies>
+  <objects>
+    <customObject id="-2" userLabel="File's Owner" customClass="GMPreferencesController">
+      <connections>
+<outlet property="languagesField" destination="languagesField" id="languagesFieldOutlet"/>
+<outlet property="syncEveryPopUp" destination="syncEveryPopUp" id="syncEveryPopUpOutlet"/>
+<outlet property="parallelPopUp" destination="parallelPopUp" id="parallelPopUpOutlet"/>
+<outlet property="allowChangesBox" destination="allowChangesBox" id="allowChangesBoxOutlet"/>
+<outlet property="folderField" destination="folderField" id="folderFieldOutlet"/>
+<outlet property="statusField" destination="statusField" id="statusFieldOutlet"/>
+<outlet property="window" destination="prefsWindow" id="windowOutlet"/>
+      </connections>
+    </customObject>
+    <customObject id="-1" userLabel="First Responder" customClass="FirstResponder"/>
+    <customObject id="-3" userLabel="Application" customClass="NSObject"/>
+<window title="Preferences" allowsToolTipsWhenApplicationIsInactive="NO" autorecalculatesKeyViewLoop="NO" releasedWhenClosed="NO" animationBehavior="default" identifier="prefsWindow" id="prefsWindow">
+  <windowStyleMask key="styleMask" titled="YES" closable="YES"/>
+  <windowPositionMask key="initialPositionMask" leftStrut="YES" rightStrut="YES" topStrut="YES" bottomStrut="YES"/>
+  <rect key="contentRect" x="200" y="200" width="560" height="520"/>
+  <rect key="screenRect" x="0.0" y="0.0" width="1920" height="1175"/>
+  <view key="contentView" id="prefsWindowContent">
+    <rect key="frame" x="0.0" y="0.0" width="560" height="520"/>
+    <autoresizingMask key="autoresizingMask"/>
+    <subviews>
+<textField horizontalHuggingPriority="251" verticalHuggingPriority="750" identifier="systemsLabel" id="systemsLabel">
+  <rect key="frame" x="20" y="483" width="160" height="17"/>
+  <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
+  <textFieldCell key="cell" lineBreakMode="truncatingTail" alignment="right" title="Systems:" id="systemsLabelCell">
+    <font key="font" metaFont="system"/>
+    <color key="textColor" name="labelColor" catalog="System" colorSpace="catalog"/>
+    <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog"/>
+  </textFieldCell>
+</textField>
+<button identifier="osWindows" id="osWindows">
+  <rect key="frame" x="188" y="482" width="86" height="18"/>
+  <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
+  <buttonCell key="cell" type="check" title="Windows" bezelStyle="regularSquare" imagePosition="left" inset="2" id="osWindowsCell">
+    <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
+    <font key="font" metaFont="system"/>
+  </buttonCell>
+  <connections><action selector="settingChanged:" target="-2" id="osWindowsAction"/></connections>
+</button>
+<button identifier="osMac" id="osMac">
+  <rect key="frame" x="278" y="482" width="86" height="18"/>
+  <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
+  <buttonCell key="cell" type="check" title="macOS" bezelStyle="regularSquare" imagePosition="left" inset="2" id="osMacCell">
+    <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
+    <font key="font" metaFont="system"/>
+  </buttonCell>
+  <connections><action selector="settingChanged:" target="-2" id="osMacAction"/></connections>
+</button>
+<button identifier="osLinux" id="osLinux">
+  <rect key="frame" x="368" y="482" width="86" height="18"/>
+  <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
+  <buttonCell key="cell" type="check" title="Linux" bezelStyle="regularSquare" imagePosition="left" inset="2" id="osLinuxCell">
+    <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
+    <font key="font" metaFont="system"/>
+  </buttonCell>
+  <connections><action selector="settingChanged:" target="-2" id="osLinuxAction"/></connections>
+</button>
+<textField horizontalHuggingPriority="251" verticalHuggingPriority="750" identifier="languagesLabel" id="languagesLabel">
+  <rect key="frame" x="20" y="453" width="160" height="17"/>
+  <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
+  <textFieldCell key="cell" lineBreakMode="truncatingTail" alignment="right" title="Languages:" id="languagesLabelCell">
+    <font key="font" metaFont="system"/>
+    <color key="textColor" name="labelColor" catalog="System" colorSpace="catalog"/>
+    <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog"/>
+  </textFieldCell>
+</textField>
+<textField verticalHuggingPriority="750" identifier="languagesField" id="languagesField">
+  <rect key="frame" x="188" y="450" width="352" height="22"/>
+  <autoresizingMask key="autoresizingMask" widthSizable="YES"/>
+  <textFieldCell key="cell" scrollable="YES" lineBreakMode="clipping" selectable="YES" editable="YES" sendsActionOnEndEditing="YES" borderStyle="bezel" placeholderString="English, Deutsch" drawsBackground="YES" id="languagesFieldCell">
+    <font key="font" metaFont="system"/>
+    <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
+    <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog"/>
+  </textFieldCell>
+  <connections><action selector="settingChanged:" target="-2" id="languagesFieldAction"/></connections>
+</textField>
+<textField horizontalHuggingPriority="251" verticalHuggingPriority="750" identifier="languagesNote" id="languagesNote">
+  <rect key="frame" x="188" y="430" width="352" height="14"/>
+  <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
+  <textFieldCell key="cell" lineBreakMode="truncatingTail" title="Separated by commas, as GOG names them. Empty: every language." id="languagesNoteCell">
+    <font key="font" metaFont="smallSystem"/>
+    <color key="textColor" name="secondaryLabelColor" catalog="System" colorSpace="catalog"/>
+    <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog"/>
+  </textFieldCell>
+</textField>
+<textField horizontalHuggingPriority="251" verticalHuggingPriority="750" identifier="filesLabel" id="filesLabel">
+  <rect key="frame" x="20" y="405" width="160" height="17"/>
+  <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
+  <textFieldCell key="cell" lineBreakMode="truncatingTail" alignment="right" title="Files:" id="filesLabelCell">
+    <font key="font" metaFont="system"/>
+    <color key="textColor" name="labelColor" catalog="System" colorSpace="catalog"/>
+    <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog"/>
+  </textFieldCell>
+</textField>
+<button identifier="installers" id="installers">
+  <rect key="frame" x="188" y="404" width="86" height="18"/>
+  <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
+  <buttonCell key="cell" type="check" title="Installers" bezelStyle="regularSquare" imagePosition="left" inset="2" id="installersCell">
+    <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
+    <font key="font" metaFont="system"/>
+  </buttonCell>
+  <connections><action selector="settingChanged:" target="-2" id="installersAction"/></connections>
+</button>
+<button identifier="dlc" id="dlc">
+  <rect key="frame" x="278" y="404" width="86" height="18"/>
+  <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
+  <buttonCell key="cell" type="check" title="DLC" bezelStyle="regularSquare" imagePosition="left" inset="2" id="dlcCell">
+    <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
+    <font key="font" metaFont="system"/>
+  </buttonCell>
+  <connections><action selector="settingChanged:" target="-2" id="dlcAction"/></connections>
+</button>
+<button identifier="patches" id="patches">
+  <rect key="frame" x="368" y="404" width="86" height="18"/>
+  <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
+  <buttonCell key="cell" type="check" title="Patches" bezelStyle="regularSquare" imagePosition="left" inset="2" id="patchesCell">
+    <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
+    <font key="font" metaFont="system"/>
+  </buttonCell>
+  <connections><action selector="settingChanged:" target="-2" id="patchesAction"/></connections>
+</button>
+<button identifier="extras" id="extras">
+  <rect key="frame" x="458" y="404" width="86" height="18"/>
+  <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
+  <buttonCell key="cell" type="check" title="Extras" bezelStyle="regularSquare" imagePosition="left" inset="2" id="extrasCell">
+    <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
+    <font key="font" metaFont="system"/>
+  </buttonCell>
+  <connections><action selector="settingChanged:" target="-2" id="extrasAction"/></connections>
+</button>
+<textField horizontalHuggingPriority="251" verticalHuggingPriority="750" identifier="soundtracksLabel" id="soundtracksLabel">
+  <rect key="frame" x="20" y="379" width="160" height="17"/>
+  <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
+  <textFieldCell key="cell" lineBreakMode="truncatingTail" alignment="right" title="Soundtracks:" id="soundtracksLabelCell">
+    <font key="font" metaFont="system"/>
+    <color key="textColor" name="labelColor" catalog="System" colorSpace="catalog"/>
+    <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog"/>
+  </textFieldCell>
+</textField>
+<button identifier="mp3" id="mp3">
+  <rect key="frame" x="188" y="378" width="86" height="18"/>
+  <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
+  <buttonCell key="cell" type="check" title="MP3" bezelStyle="regularSquare" imagePosition="left" inset="2" id="mp3Cell">
+    <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
+    <font key="font" metaFont="system"/>
+  </buttonCell>
+  <connections><action selector="settingChanged:" target="-2" id="mp3Action"/></connections>
+</button>
+<button identifier="flac" id="flac">
+  <rect key="frame" x="278" y="378" width="86" height="18"/>
+  <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
+  <buttonCell key="cell" type="check" title="FLAC" bezelStyle="regularSquare" imagePosition="left" inset="2" id="flacCell">
+    <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
+    <font key="font" metaFont="system"/>
+  </buttonCell>
+  <connections><action selector="settingChanged:" target="-2" id="flacAction"/></connections>
+</button>
+<button identifier="wav" id="wav">
+  <rect key="frame" x="368" y="378" width="86" height="18"/>
+  <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
+  <buttonCell key="cell" type="check" title="WAV" bezelStyle="regularSquare" imagePosition="left" inset="2" id="wavCell">
+    <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
+    <font key="font" metaFont="system"/>
+  </buttonCell>
+  <connections><action selector="settingChanged:" target="-2" id="wavAction"/></connections>
+</button>
+<button identifier="ogg" id="ogg">
+  <rect key="frame" x="458" y="378" width="86" height="18"/>
+  <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
+  <buttonCell key="cell" type="check" title="OGG" bezelStyle="regularSquare" imagePosition="left" inset="2" id="oggCell">
+    <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
+    <font key="font" metaFont="system"/>
+  </buttonCell>
+  <connections><action selector="settingChanged:" target="-2" id="oggAction"/></connections>
+</button>
+<textField horizontalHuggingPriority="251" verticalHuggingPriority="750" identifier="showLabel" id="showLabel">
+  <rect key="frame" x="20" y="353" width="160" height="17"/>
+  <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
+  <textFieldCell key="cell" lineBreakMode="truncatingTail" alignment="right" title="Show:" id="showLabelCell">
+    <font key="font" metaFont="system"/>
+    <color key="textColor" name="labelColor" catalog="System" colorSpace="catalog"/>
+    <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog"/>
+  </textFieldCell>
+</textField>
+<button identifier="showHidden" id="showHidden">
+  <rect key="frame" x="188" y="352" width="300" height="18"/>
+  <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
+  <buttonCell key="cell" type="check" title="Games hidden on GOG" bezelStyle="regularSquare" imagePosition="left" inset="2" id="showHiddenCell">
+    <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
+    <font key="font" metaFont="system"/>
+  </buttonCell>
+  <connections><action selector="settingChanged:" target="-2" id="showHiddenAction"/></connections>
+</button>
+<button identifier="showIgnored" id="showIgnored">
+  <rect key="frame" x="188" y="330" width="300" height="18"/>
+  <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
+  <buttonCell key="cell" type="check" title="Ignored games" bezelStyle="regularSquare" imagePosition="left" inset="2" id="showIgnoredCell">
+    <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
+    <font key="font" metaFont="system"/>
+  </buttonCell>
+  <connections><action selector="settingChanged:" target="-2" id="showIgnoredAction"/></connections>
+</button>
+<box verticalHuggingPriority="750" boxType="separator" identifier="separator1" id="separator1">
+  <rect key="frame" x="20" y="308" width="520" height="5"/>
+  <autoresizingMask key="autoresizingMask" widthSizable="YES" flexibleMinY="YES"/>
+</box>
+<textField horizontalHuggingPriority="251" verticalHuggingPriority="750" identifier="syncLabel" id="syncLabel">
+  <rect key="frame" x="20" y="279" width="160" height="17"/>
+  <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
+  <textFieldCell key="cell" lineBreakMode="truncatingTail" alignment="right" title="Sync:" id="syncLabelCell">
+    <font key="font" metaFont="system"/>
+    <color key="textColor" name="labelColor" catalog="System" colorSpace="catalog"/>
+    <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog"/>
+  </textFieldCell>
+</textField>
+<popUpButton verticalHuggingPriority="750" identifier="syncEveryPopUp" id="syncEveryPopUp">
+  <rect key="frame" x="188" y="274" width="200" height="25"/>
+  <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
+  <popUpButtonCell key="cell" type="push" title="Manually" bezelStyle="rounded" alignment="left" lineBreakMode="truncatingTail" state="on" borderStyle="borderAndBezel" tag="0" imageScaling="proportionallyDown" inset="2" selectedItem="syncEveryPopUpItem0" id="syncEveryPopUpCell">
+    <behavior key="behavior" lightByBackground="YES" lightByGray="YES"/>
+    <font key="font" metaFont="system"/>
+    <menu key="menu" id="syncEveryPopUpMenu">
+      <items>
+<menuItem title="Manually" state="on" tag="0" id="syncEveryPopUpItem0"/>
+<menuItem title="Every 30 minutes" tag="30" id="syncEveryPopUpItem1"/>
+<menuItem title="Every hour" tag="60" id="syncEveryPopUpItem2"/>
+<menuItem title="Every 6 hours" tag="360" id="syncEveryPopUpItem3"/>
+<menuItem title="Every day" tag="1440" id="syncEveryPopUpItem4"/>
+      </items>
+    </menu>
+  </popUpButtonCell>
+  <connections><action selector="settingChanged:" target="-2" id="syncEveryPopUpAction"/></connections>
+</popUpButton>
+<button identifier="downloadAfterSync" id="downloadAfterSync">
+  <rect key="frame" x="188" y="250" width="352" height="18"/>
+  <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
+  <buttonCell key="cell" type="check" title="Download updates and missing files after each sync" bezelStyle="regularSquare" imagePosition="left" inset="2" id="downloadAfterSyncCell">
+    <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
+    <font key="font" metaFont="system"/>
+  </buttonCell>
+  <connections><action selector="settingChanged:" target="-2" id="downloadAfterSyncAction"/></connections>
+</button>
+<button identifier="nameEveryFile" id="nameEveryFile">
+  <rect key="frame" x="188" y="228" width="352" height="18"/>
+  <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
+  <buttonCell key="cell" type="check" title="Name every file at each sync, for Old Installers" bezelStyle="regularSquare" imagePosition="left" inset="2" id="nameEveryFileCell">
+    <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
+    <font key="font" metaFont="system"/>
+  </buttonCell>
+  <connections><action selector="settingChanged:" target="-2" id="nameEveryFileAction"/></connections>
+</button>
+<textField horizontalHuggingPriority="251" verticalHuggingPriority="750" identifier="parallelLabel" id="parallelLabel">
+  <rect key="frame" x="20" y="197" width="160" height="17"/>
+  <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
+  <textFieldCell key="cell" lineBreakMode="truncatingTail" alignment="right" title="Downloads at once:" id="parallelLabelCell">
+    <font key="font" metaFont="system"/>
+    <color key="textColor" name="labelColor" catalog="System" colorSpace="catalog"/>
+    <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog"/>
+  </textFieldCell>
+</textField>
+<popUpButton verticalHuggingPriority="750" identifier="parallelPopUp" id="parallelPopUp">
+  <rect key="frame" x="188" y="192" width="70" height="25"/>
+  <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
+  <popUpButtonCell key="cell" type="push" title="1" bezelStyle="rounded" alignment="left" lineBreakMode="truncatingTail" state="on" borderStyle="borderAndBezel" tag="1" imageScaling="proportionallyDown" inset="2" selectedItem="parallelPopUpItem0" id="parallelPopUpCell">
+    <behavior key="behavior" lightByBackground="YES" lightByGray="YES"/>
+    <font key="font" metaFont="system"/>
+    <menu key="menu" id="parallelPopUpMenu">
+      <items>
+<menuItem title="1" state="on" tag="1" id="parallelPopUpItem0"/>
+<menuItem title="2" tag="2" id="parallelPopUpItem1"/>
+<menuItem title="3" tag="3" id="parallelPopUpItem2"/>
+<menuItem title="4" tag="4" id="parallelPopUpItem3"/>
+<menuItem title="5" tag="5" id="parallelPopUpItem4"/>
+<menuItem title="6" tag="6" id="parallelPopUpItem5"/>
+      </items>
+    </menu>
+  </popUpButtonCell>
+  <connections><action selector="settingChanged:" target="-2" id="parallelPopUpAction"/></connections>
+</popUpButton>
+<box verticalHuggingPriority="750" boxType="separator" identifier="separator2" id="separator2">
+  <rect key="frame" x="20" y="174" width="520" height="5"/>
+  <autoresizingMask key="autoresizingMask" widthSizable="YES" flexibleMinY="YES"/>
+</box>
+<textField horizontalHuggingPriority="251" verticalHuggingPriority="750" identifier="folderLabel" id="folderLabel">
+  <rect key="frame" x="20" y="145" width="160" height="17"/>
+  <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
+  <textFieldCell key="cell" lineBreakMode="truncatingTail" alignment="right" title="Installers folder:" id="folderLabelCell">
+    <font key="font" metaFont="system"/>
+    <color key="textColor" name="labelColor" catalog="System" colorSpace="catalog"/>
+    <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog"/>
+  </textFieldCell>
+</textField>
+<textField horizontalHuggingPriority="251" verticalHuggingPriority="750" identifier="folderField" id="folderField">
+  <rect key="frame" x="188" y="145" width="352" height="17"/>
+  <autoresizingMask key="autoresizingMask" widthSizable="YES"/>
+  <textFieldCell key="cell" lineBreakMode="truncatingTail" selectable="YES" title="" id="folderFieldCell">
+    <font key="font" metaFont="system"/>
+    <color key="textColor" name="labelColor" catalog="System" colorSpace="catalog"/>
+    <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog"/>
+  </textFieldCell>
+</textField>
+<button identifier="allowChangesBox" id="allowChangesBox">
+  <rect key="frame" x="188" y="118" width="352" height="18"/>
+  <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
+  <buttonCell key="cell" type="check" title="Allow GOGManager to change this folder" bezelStyle="regularSquare" imagePosition="left" inset="2" id="allowChangesBoxCell">
+    <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
+    <font key="font" metaFont="system"/>
+  </buttonCell>
+  <connections><action selector="allowChanges:" target="-2" id="allowChangesBoxAction"/></connections>
+</button>
+<textField horizontalHuggingPriority="251" verticalHuggingPriority="750" identifier="allowChangesNote" id="allowChangesNote">
+  <rect key="frame" x="206" y="84" width="334" height="30"/>
+  <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
+  <textFieldCell key="cell" lineBreakMode="wordWrapping" title="Downloads go into it, and reissued installers are moved into old/&lt;date&gt;/ in their game’s folder. Every change is logged." id="allowChangesNoteCell">
+    <font key="font" metaFont="smallSystem"/>
+    <color key="textColor" name="secondaryLabelColor" catalog="System" colorSpace="catalog"/>
+    <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog"/>
+  </textFieldCell>
+</textField>
+<textField horizontalHuggingPriority="251" verticalHuggingPriority="750" identifier="statusField" id="statusField">
+  <rect key="frame" x="20" y="14" width="520" height="30"/>
+  <autoresizingMask key="autoresizingMask" widthSizable="YES"/>
+  <textFieldCell key="cell" lineBreakMode="wordWrapping" selectable="YES" title="" id="statusFieldCell">
+    <font key="font" metaFont="smallSystem"/>
+    <color key="textColor" name="secondaryLabelColor" catalog="System" colorSpace="catalog"/>
+    <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog"/>
+  </textFieldCell>
+</textField>
+    </subviews>
+  </view>
+  <connections><outlet property="delegate" destination="-2" id="prefsWindowDelegate"/></connections>
+  <point key="canvasLocation" x="0" y="0"/>
+</window>
+  </objects>
+</document>

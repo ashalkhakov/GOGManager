@@ -1,0 +1,8 @@
+# What an image's build never needs: the host's build output, and macOS's
+# Finder files (a context carrying them fails to unpack on Linux).
+.git
+build
+obj
+GOGManager.app
+**/.DS_Store
+**/._*

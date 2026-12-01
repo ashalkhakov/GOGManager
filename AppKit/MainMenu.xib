@@ -1,0 +1,269 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<document type="com.apple.InterfaceBuilder3.Cocoa.XIB" version="3.0" toolsVersion="24127" targetRuntime="MacOSX.Cocoa" propertyAccessControl="none" customObjectInstantitationMethod="direct">
+  <dependencies>
+    <deployment identifier="macosx"/>
+    <plugIn identifier="com.apple.InterfaceBuilder.CocoaPlugin" version="24127"/>
+  </dependencies>
+  <objects>
+    <customObject id="-2" userLabel="File's Owner" customClass="NSApplication">
+      <connections>
+        <outlet property="delegate" destination="appDelegate" id="appDelegateOutlet"/>
+        <outlet property="mainMenu" destination="mainMenu" id="mainMenuOutlet"/>
+      </connections>
+    </customObject>
+    <customObject id="-1" userLabel="First Responder" customClass="FirstResponder"/>
+    <customObject id="-3" userLabel="Application" customClass="NSObject"/>
+<customObject id="appDelegate" customClass="GMAppDelegate"/>
+<menu title="Main Menu" systemMenu="main" id="mainMenu">
+  <items>
+<menuItem title="GOGManager" id="appMenuItem">
+  <modifierMask key="keyEquivalentModifierMask"/>
+  <menu key="submenu" title="GOGManager" systemMenu="apple" id="appMenu">
+    <items>
+<menuItem title="About GOGManager" keyEquivalent="" id="about">
+  <connections><action selector="orderFrontStandardAboutPanel:" target="-2" id="aboutAction"/></connections>
+</menuItem>
+<menuItem isSeparatorItem="YES" id="s1"/>
+<menuItem title="Preferences…" keyEquivalent="," id="prefs">
+  <connections><action selector="showPreferences:" target="appDelegate" id="prefsAction"/></connections>
+</menuItem>
+<menuItem isSeparatorItem="YES" id="s2"/>
+<menuItem title="Services" id="servicesMenuItem">
+  <modifierMask key="keyEquivalentModifierMask"/>
+  <menu key="submenu" title="Services" systemMenu="services" id="servicesMenu">
+  </menu>
+</menuItem>
+<menuItem isSeparatorItem="YES" id="s2b"/>
+<menuItem title="Hide GOGManager" keyEquivalent="h" id="hide">
+  <connections><action selector="hide:" target="-2" id="hideAction"/></connections>
+</menuItem>
+<menuItem title="Hide Others" keyEquivalent="h" id="hideOthers">
+  <modifierMask key="keyEquivalentModifierMask" option="YES" command="YES"/>
+  <connections><action selector="hideOtherApplications:" target="-2" id="hideOthersAction"/></connections>
+</menuItem>
+<menuItem title="Show All" keyEquivalent="" id="showAll">
+  <connections><action selector="unhideAllApplications:" target="-2" id="showAllAction"/></connections>
+</menuItem>
+<menuItem isSeparatorItem="YES" id="s3"/>
+<menuItem title="Quit GOGManager" keyEquivalent="q" id="quit">
+  <connections><action selector="terminate:" target="-2" id="quitAction"/></connections>
+</menuItem>
+    </items>
+  </menu>
+</menuItem>
+<menuItem title="File" id="fileMenuItem">
+  <modifierMask key="keyEquivalentModifierMask"/>
+  <menu key="submenu" title="File" id="fileMenu">
+    <items>
+<menuItem title="Connect to Server…" keyEquivalent="k" id="connectItem">
+  <connections><action selector="showConnectPanel:" target="appDelegate" id="connectItemAction"/></connections>
+</menuItem>
+<menuItem isSeparatorItem="YES" id="s4"/>
+<menuItem title="Close" keyEquivalent="w" id="close">
+  <connections><action selector="performClose:" target="-1" id="closeAction"/></connections>
+</menuItem>
+    </items>
+  </menu>
+</menuItem>
+<menuItem title="Edit" id="editMenuItem">
+  <modifierMask key="keyEquivalentModifierMask"/>
+  <menu key="submenu" title="Edit" id="editMenu">
+    <items>
+<menuItem title="Undo" keyEquivalent="z" id="undo">
+  <connections><action selector="undo:" target="-1" id="undoAction"/></connections>
+</menuItem>
+<menuItem title="Redo" keyEquivalent="Z" id="redo">
+  <modifierMask key="keyEquivalentModifierMask" shift="YES" command="YES"/>
+  <connections><action selector="redo:" target="-1" id="redoAction"/></connections>
+</menuItem>
+<menuItem isSeparatorItem="YES" id="s5"/>
+<menuItem title="Cut" keyEquivalent="x" id="cut">
+  <connections><action selector="cut:" target="-1" id="cutAction"/></connections>
+</menuItem>
+<menuItem title="Copy" keyEquivalent="c" id="copy">
+  <connections><action selector="copy:" target="-1" id="copyAction"/></connections>
+</menuItem>
+<menuItem title="Paste" keyEquivalent="v" id="paste">
+  <connections><action selector="paste:" target="-1" id="pasteAction"/></connections>
+</menuItem>
+<menuItem title="Delete" keyEquivalent="" id="delete">
+  <connections><action selector="delete:" target="-1" id="deleteAction"/></connections>
+</menuItem>
+<menuItem title="Select All" keyEquivalent="a" id="selectAll">
+  <connections><action selector="selectAll:" target="-1" id="selectAllAction"/></connections>
+</menuItem>
+<menuItem isSeparatorItem="YES" id="s6"/>
+<menuItem title="Find" id="findMenuItem">
+  <modifierMask key="keyEquivalentModifierMask"/>
+  <menu key="submenu" title="Find" id="findMenu">
+    <items>
+<menuItem title="Find…" keyEquivalent="f" tag="1" id="find">
+  <connections><action selector="performFindPanelAction:" target="-1" id="findAction"/></connections>
+</menuItem>
+    </items>
+  </menu>
+</menuItem>
+    </items>
+  </menu>
+</menuItem>
+<menuItem title="View" id="viewMenuItem">
+  <modifierMask key="keyEquivalentModifierMask"/>
+  <menu key="submenu" title="View" id="viewMenu">
+    <items>
+<menuItem title="Hide Sidebar" keyEquivalent="s" id="toggleSidebarItem">
+  <modifierMask key="keyEquivalentModifierMask" control="YES" command="YES"/>
+  <connections><action selector="toggleSidebar:" target="-1" id="toggleSidebarItemAction"/></connections>
+</menuItem>
+<menuItem isSeparatorItem="YES" id="s7"/>
+<menuItem title="Hide Toolbar" keyEquivalent="t" id="toggleToolbarItem">
+  <modifierMask key="keyEquivalentModifierMask" option="YES" command="YES"/>
+  <connections><action selector="toggleToolbarShown:" target="-1" id="toggleToolbarItemAction"/></connections>
+</menuItem>
+<menuItem title="Customize Toolbar…" keyEquivalent="" id="customizeToolbarItem">
+  <connections><action selector="runToolbarCustomizationPalette:" target="-1" id="customizeToolbarItemAction"/></connections>
+</menuItem>
+<menuItem isSeparatorItem="YES" id="s8"/>
+<menuItem title="Enter Full Screen" keyEquivalent="f" id="fullScreenItem">
+  <modifierMask key="keyEquivalentModifierMask" control="YES" command="YES"/>
+  <connections><action selector="toggleFullScreen:" target="-1" id="fullScreenItemAction"/></connections>
+</menuItem>
+    </items>
+  </menu>
+</menuItem>
+<menuItem title="Go" id="goMenuItem">
+  <modifierMask key="keyEquivalentModifierMask"/>
+  <menu key="submenu" title="Go" id="goMenu">
+    <items>
+<menuItem title="Updates" keyEquivalent="1" tag="0" id="goUpdates">
+  <connections><action selector="showPlace:" target="-1" id="goUpdatesAction"/></connections>
+</menuItem>
+<menuItem title="Missing" keyEquivalent="2" tag="1" id="goMissing">
+  <connections><action selector="showPlace:" target="-1" id="goMissingAction"/></connections>
+</menuItem>
+<menuItem title="Downloaded" keyEquivalent="3" tag="2" id="goDownloaded">
+  <connections><action selector="showPlace:" target="-1" id="goDownloadedAction"/></connections>
+</menuItem>
+<menuItem title="All Games" keyEquivalent="4" tag="3" id="goAll">
+  <connections><action selector="showPlace:" target="-1" id="goAllAction"/></connections>
+</menuItem>
+<menuItem title="Old Installers" keyEquivalent="5" tag="4" id="goOld">
+  <connections><action selector="showPlace:" target="-1" id="goOldAction"/></connections>
+</menuItem>
+<menuItem isSeparatorItem="YES" id="s9"/>
+<menuItem title="Downloads" keyEquivalent="6" tag="5" id="goDownloads">
+  <connections><action selector="showPlace:" target="-1" id="goDownloadsAction"/></connections>
+</menuItem>
+<menuItem title="Activity" keyEquivalent="7" tag="6" id="goActivity">
+  <connections><action selector="showPlace:" target="-1" id="goActivityAction"/></connections>
+</menuItem>
+    </items>
+  </menu>
+</menuItem>
+<menuItem title="Library" id="libraryMenuItem">
+  <modifierMask key="keyEquivalentModifierMask"/>
+  <menu key="submenu" title="Library" id="libraryMenu">
+    <items>
+<menuItem title="Sync" keyEquivalent="r" id="syncItem">
+  <connections><action selector="sync:" target="-1" id="syncItemAction"/></connections>
+</menuItem>
+<menuItem title="Sync Everything Again" keyEquivalent="R" id="syncAgainItem">
+  <modifierMask key="keyEquivalentModifierMask" shift="YES" command="YES"/>
+  <connections><action selector="syncAgain:" target="-1" id="syncAgainItemAction"/></connections>
+</menuItem>
+<menuItem title="Scan Folder" keyEquivalent="" id="scanItem">
+  <connections><action selector="scan:" target="-1" id="scanItemAction"/></connections>
+</menuItem>
+<menuItem title="Reorganize Library…" keyEquivalent="" id="reorganizeItem">
+  <connections><action selector="reorganize:" target="-1" id="reorganizeItemAction"/></connections>
+</menuItem>
+<menuItem isSeparatorItem="YES" id="s10"/>
+<menuItem title="Download" keyEquivalent="" id="selectedItem">
+  <connections><action selector="downloadSelected:" target="-1" id="selectedItemAction"/></connections>
+</menuItem>
+<menuItem title="Update All" keyEquivalent="U" id="updateAllItem">
+  <modifierMask key="keyEquivalentModifierMask" shift="YES" command="YES"/>
+  <connections><action selector="updateAll:" target="-1" id="updateAllItemAction"/></connections>
+</menuItem>
+<menuItem title="Download All Missing" keyEquivalent="M" id="missingItem">
+  <modifierMask key="keyEquivalentModifierMask" shift="YES" command="YES"/>
+  <connections><action selector="downloadMissing:" target="-1" id="missingItemAction"/></connections>
+</menuItem>
+<menuItem isSeparatorItem="YES" id="s11"/>
+<menuItem title="Verify Files" keyEquivalent="" id="verifyItem">
+  <connections><action selector="verify:" target="-1" id="verifyItemAction"/></connections>
+</menuItem>
+<menuItem title="Ignore Game" keyEquivalent="" id="ignoreItem">
+  <connections><action selector="ignore:" target="-1" id="ignoreItemAction"/></connections>
+</menuItem>
+<menuItem title="Move Old Installers to Bin…" keyEquivalent="" id="recycleItem">
+  <connections><action selector="recycle:" target="-1" id="recycleItemAction"/></connections>
+</menuItem>
+<menuItem isSeparatorItem="YES" id="s12"/>
+<menuItem title="Sign In to GOG…" keyEquivalent="" id="signInItem">
+  <connections><action selector="signInToGOG:" target="-1" id="signInItemAction"/></connections>
+</menuItem>
+<menuItem title="Sign Out of GOG…" keyEquivalent="" id="signOutItem">
+  <connections><action selector="signOutOfGOG:" target="-1" id="signOutItemAction"/></connections>
+</menuItem>
+    </items>
+  </menu>
+</menuItem>
+<menuItem title="Downloads" id="downloadsMenuItem">
+  <modifierMask key="keyEquivalentModifierMask"/>
+  <menu key="submenu" title="Downloads" id="downloadsMenu">
+    <items>
+<menuItem title="Pause Download" keyEquivalent="" id="pauseItem">
+  <connections><action selector="pauseItem:" target="-1" id="pauseItemAction"/></connections>
+</menuItem>
+<menuItem title="Retry Download" keyEquivalent="" id="retryItem">
+  <connections><action selector="retryItem:" target="-1" id="retryItemAction"/></connections>
+</menuItem>
+<menuItem title="Remove Download" keyEquivalent="" id="removeItem">
+  <connections><action selector="removeItem:" target="-1" id="removeItemAction"/></connections>
+</menuItem>
+<menuItem isSeparatorItem="YES" id="s13"/>
+<menuItem title="Pause All Downloads" keyEquivalent="p" id="pauseAllItem">
+  <modifierMask key="keyEquivalentModifierMask" option="YES" command="YES"/>
+  <connections><action selector="pauseAll:" target="-1" id="pauseAllItemAction"/></connections>
+</menuItem>
+<menuItem title="Clear Finished Downloads" keyEquivalent="" id="clearDoneItem">
+  <connections><action selector="clearDone:" target="-1" id="clearDoneItemAction"/></connections>
+</menuItem>
+    </items>
+  </menu>
+</menuItem>
+<menuItem title="Window" id="windowMenuItem">
+  <modifierMask key="keyEquivalentModifierMask"/>
+  <menu key="submenu" title="Window" systemMenu="window" id="windowMenu">
+    <items>
+<menuItem title="Minimize" keyEquivalent="m" id="minimize">
+  <connections><action selector="performMiniaturize:" target="-1" id="minimizeAction"/></connections>
+</menuItem>
+<menuItem title="Zoom" keyEquivalent="" id="zoom">
+  <connections><action selector="performZoom:" target="-1" id="zoomAction"/></connections>
+</menuItem>
+<menuItem isSeparatorItem="YES" id="s14"/>
+<menuItem title="GOGManager" keyEquivalent="0" id="mainItem">
+  <connections><action selector="showMainWindow:" target="appDelegate" id="mainItemAction"/></connections>
+</menuItem>
+<menuItem isSeparatorItem="YES" id="s15"/>
+<menuItem title="Bring All to Front" keyEquivalent="" id="front">
+  <connections><action selector="arrangeInFront:" target="-1" id="frontAction"/></connections>
+</menuItem>
+    </items>
+  </menu>
+</menuItem>
+<menuItem title="Help" id="helpMenuItem">
+  <modifierMask key="keyEquivalentModifierMask"/>
+  <menu key="submenu" title="Help" systemMenu="help" id="helpMenu">
+    <items>
+<menuItem title="GOGManager Help" keyEquivalent="?" id="helpItem">
+  <connections><action selector="showHelp:" target="appDelegate" id="helpItemAction"/></connections>
+</menuItem>
+    </items>
+  </menu>
+</menuItem>
+  </items>
+</menu>
+  </objects>
+</document>

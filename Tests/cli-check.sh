@@ -1,0 +1,37 @@
+#!/bin/sh
+# gogmanager, the command line, run against the fake GOG (GM_FAKE_GOG):
+# signed in, synced, a folder scanned, downloads planned and fetched into
+# it once allowed, the queue listed.
+#
+#   Tests/with-fake-gog.sh Tests/cli-check.sh obj/gogmanager
+#
+# GM_CHECK_LIBRARY_DIR: where to make the installers folder (an SMB share,
+# say), the store staying in TMPDIR.
+#
+# This is free and unencumbered software released into the public domain.
+set -eu
+tool=$1
+work=$(mktemp -d)
+library=$(mktemp -d "${GM_CHECK_LIBRARY_DIR:-$work}/library.XXXXXX")
+trap 'rm -rf "$work" "$library"' EXIT
+gm() { "$tool" "$@" --datadir "$work/data"; }
+fail() { echo "cli-check: $*" >&2; exit 1; }
+
+gm login 'https://embed.gog.com/on_login_success?origin=client&code=wrong' 2>/dev/null && fail "a wrong code signed in"
+gm login 'https://embed.gog.com/on_login_success?origin=client&code=fake-login-code' | grep -q 'signed in as 42' || fail "login"
+gm sync 2> "$work/sync.log" || { cat "$work/sync.log" >&2; fail "sync"; }
+grep -q 'library: 4 games' "$work/sync.log" || fail "the sync's report"
+gm status "$library" > "$work/status" 2>/dev/null || fail "status"
+grep -q '^Missing 3$' "$work/status" || { cat "$work/status" >&2; fail "three games missing"; }
+gm plan missing > "$work/plan" 2>/dev/null || fail "plan"
+grep -q '^Missing: 3 games, 7 files' "$work/plan" || { cat "$work/plan" >&2; fail "the plan"; }
+gm fetch missing 2> "$work/fetch.log" && fail "fetched into a read-only folder"
+gm allow 2>/dev/null && fail "allowed without --yes"
+gm allow --yes || fail "allow"
+gm queue retry 1 > /dev/null 2>&1 || true
+for id in 2 3 4 5 6; do gm queue retry $id > /dev/null 2>&1 || true; done
+gm status "$library" > "$work/status" 2>/dev/null || fail "status after"
+grep -q '^Missing 0$' "$work/status" || { cat "$work/status" >&2; gm queue list >&2; fail "nothing missing after the fetch"; }
+[ -f "$library/kestrel_run/setup_kestrel_run_1.0.exe" ] || fail "the installer in its folder"
+gm queue list | grep -q ' done ' || fail "the queue lists what was done"
+echo "cli-check: all passed"
