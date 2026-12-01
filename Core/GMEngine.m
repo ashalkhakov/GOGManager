@@ -54,7 +54,9 @@ enum : NSUInteger { GMLogMax = 64 * 1024 };  // characters of an activity's repo
     c.persistentStoreCoordinator = _store.coordinator;
     c.mergePolicy = NSMergeByPropertyObjectTrumpMergePolicy;
     [c performBlockAndWait:^{
-        block(c);
+        @autoreleasepool {
+            block(c);
+        }
     }];
 }
 

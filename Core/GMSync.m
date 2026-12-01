@@ -133,7 +133,11 @@ static BOOL GMMember(NSArray<NSString *> *set, NSString *s)
 
 - (void)store:(void (^)(void))block
 {
-    [_context performBlockAndWait:block];
+    [_context performBlockAndWait:^{
+        @autoreleasepool {
+            block();
+        }
+    }];
 }
 
 - (BOOL)save

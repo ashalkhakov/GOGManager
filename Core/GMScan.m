@@ -110,132 +110,134 @@ static NSDate *GMDate(int64_t ms)
     }
 
     for (GMGame *g in games) {
-        NSArray<GMEntry *> *al = aliased[@(g.gogID)] ?: @[];
-        GMEntry *fe = GMSafeName(g.slug) ? folders[GMFold(g.slug)] : nil;
-        if (fe.isLink) fe = nil;
-        // The write target: the slug folder, else its first alias
-        GMEntry *pe = fe ?: al.firstObject;
-        NSString *dir = [root stringByAppendingPathComponent:pe ? pe.name : g.slug];
-        g.folderExists = pe != nil;
-        g.folderAliased = !fe && al.count;
-        g.folderGuessed = NO;
-        g.folderName = pe.name;
-        NSMutableArray *others = [NSMutableArray array];
-        for (NSUInteger k = fe ? 0 : 1; k < al.count; k++) [others addObject:al[k].name];
-        g.otherFolders = others.count ? [others componentsJoinedByString:@"\n"] : nil;
+        @autoreleasepool {
+            NSArray<GMEntry *> *al = aliased[@(g.gogID)] ?: @[];
+            GMEntry *fe = GMSafeName(g.slug) ? folders[GMFold(g.slug)] : nil;
+            if (fe.isLink) fe = nil;
+            // The write target: the slug folder, else its first alias
+            GMEntry *pe = fe ?: al.firstObject;
+            NSString *dir = [root stringByAppendingPathComponent:pe ? pe.name : g.slug];
+            g.folderExists = pe != nil;
+            g.folderAliased = !fe && al.count;
+            g.folderGuessed = NO;
+            g.folderName = pe.name;
+            NSMutableArray *others = [NSMutableArray array];
+            for (NSUInteger k = fe ? 0 : 1; k < al.count; k++) [others addObject:al[k].name];
+            g.otherFolders = others.count ? [others componentsJoinedByString:@"\n"] : nil;
 
-        NSArray<GMEntry *> *entries = pe ? GMList(dir) : nil;
-        NSDictionary *local = GMByFoldedName(entries, YES);
-        NSString *tempdir = [[dir stringByAppendingPathComponent:@"!Temp"] stringByAppendingPathComponent:g.slug];
-        NSDictionary *parts = pe && GMSafeName(g.slug) ? GMByFoldedName(GMList(tempdir), YES) : @{};
-        // Its other folders, files only: the first holding a name wins
-        NSMutableArray<NSArray<GMEntry *> *> *otherEntries = [NSMutableArray array];
-        NSMutableDictionary<NSString *, GMEntry *> *otherLocal = [NSMutableDictionary dictionary];
-        NSMutableDictionary<NSString *, NSString *> *otherDir = [NSMutableDictionary dictionary];
-        for (NSString *o in others) {
-            NSArray *oe = GMList([root stringByAppendingPathComponent:o]) ?: @[];
-            [otherEntries addObject:oe];
-            for (GMEntry *f in oe) {
-                NSString *key = GMFold(f.name);
-                if (!f.isDirectory && !otherLocal[key]) {
-                    otherLocal[key] = f;
-                    otherDir[key] = o;
-                }
-            }
-        }
-
-        NSArray<GMGameFile *> *files = g.orderedFiles;
-        NSMutableSet *known = [NSMutableSet set];
-        BOOL allNamed = YES;
-        for (GMGameFile *d in files) {
-            if (d.resolved) {
-                [known addObject:GMFold(d.filename)];
-            } else {
-                allNamed = NO;
-            }
-        }
-        g.allNamed = allNamed;
-
-        for (GMGameFile *d in files) {
-            [self clearFile:d];
-            if (!d.resolved) continue;
-            NSString *key = GMFold(d.filename);
-            GMEntry *f = local[key];
-            GMEntry *p = parts[key];
-            GMEntry *q = parts[GMFold([d.filename stringByAppendingString:@".download"])];
-            GMEntry *qs = parts[GMFold([d.filename stringByAppendingString:@".state"])];
-            if (!f && !p && !q) {
-                // Present in one of its other folders, perhaps
-                f = otherLocal[key];
-                if (f) {
-                    d.localElsewhere = YES;
-                    d.localFolder = otherDir[key];
-                }
-            } else if (f) {
-                d.localFolder = g.folderName;
-            }
-            if (f) {
-                d.localSize = f.size;
-                d.localModified = GMDate(f.mtime);
-                d.localSparse = f.sparse;
-            }
-            if (f && d.bytes < 0) {
-                d.localStatus = GMFileUnknown;
-            } else if (f && f.size == d.bytes) {
-                d.localStatus = GMFileOK;
-            } else if (f) {
-                d.localStatus = GMFileSize;
-                // A name shared with another product, at the size that one
-                // lists, is that file: never a reissue
-                for (GMGameFile *o in index[key]) {
-                    if (o != d && o.bytes == f.size && (o.game != d.game || o.product != d.product)) {
-                        d.localListedElsewhere = YES;
-                        break;
+            NSArray<GMEntry *> *entries = pe ? GMList(dir) : nil;
+            NSDictionary *local = GMByFoldedName(entries, YES);
+            NSString *tempdir = [[dir stringByAppendingPathComponent:@"!Temp"] stringByAppendingPathComponent:g.slug];
+            NSDictionary *parts = pe && GMSafeName(g.slug) ? GMByFoldedName(GMList(tempdir), YES) : @{};
+            // Its other folders, files only: the first holding a name wins
+            NSMutableArray<NSArray<GMEntry *> *> *otherEntries = [NSMutableArray array];
+            NSMutableDictionary<NSString *, GMEntry *> *otherLocal = [NSMutableDictionary dictionary];
+            NSMutableDictionary<NSString *, NSString *> *otherDir = [NSMutableDictionary dictionary];
+            for (NSString *o in others) {
+                NSArray *oe = GMList([root stringByAppendingPathComponent:o]) ?: @[];
+                [otherEntries addObject:oe];
+                for (GMEntry *f in oe) {
+                    NSString *key = GMFold(f.name);
+                    if (!f.isDirectory && !otherLocal[key]) {
+                        otherLocal[key] = f;
+                        otherDir[key] = o;
                     }
                 }
-            } else if (q || p) {
-                d.localStatus = GMFilePartial;
-                d.partialIsDownload = q != nil;
-                GMFileID fid = GMFileIDOf([tempdir stringByAppendingPathComponent:q ? q.name : p.name]);
-                d.partialVolume = (int64_t)fid.volume;
-                d.partialIndex = (int64_t)fid.index;
-                if (q) {
-                    NSData *state = qs ? [NSData dataWithContentsOfFile:[tempdir stringByAppendingPathComponent:qs.name]] : nil;
-                    GMPartial pt = GMPartialOf(state.length <= 1 << 20 ? state : nil, q.size);
-                    d.localSize = q.size;
-                    d.partialHasState = pt.hasState;
-                    d.partialValid = pt.valid;
-                    d.partialChunks = pt.chunks;
-                    d.partialDone = pt.done;
-                    d.partialStarted = pt.started;
-                }
-            } else {
-                d.localStatus = GMFileMissing;
             }
-        }
 
-        // Local installer-looking files GOG no longer lists, in every
-        // folder of the game
-        [self scanOld:g entries:entries ?: @[] dir:nil known:known index:index context:context];
-        for (NSUInteger k = 0; k < others.count; k++) {
-            [self scanOld:g entries:otherEntries[k] dir:others[k] known:known index:index context:context];
-        }
+            NSArray<GMGameFile *> *files = g.orderedFiles;
+            NSMutableSet *known = [NSMutableSet set];
+            BOOL allNamed = YES;
+            for (GMGameFile *d in files) {
+                if (d.resolved) {
+                    [known addObject:GMFold(d.filename)];
+                } else {
+                    allNamed = NO;
+                }
+            }
+            g.allNamed = allNamed;
 
-        // Archived sets, moved into old/<date>/ by a reissue
-        NSString *olddir = [dir stringByAppendingPathComponent:@"old"];
-        for (GMEntry *de in pe ? GMList(olddir) : nil) {
-            if (!de.isDirectory || de.isLink || !GMOldDate(de.name)) continue;
-            NSString *sub = [@"old/" stringByAppendingString:de.name];
-            for (GMEntry *f in GMList([olddir stringByAppendingPathComponent:de.name])) {
-                if (f.isDirectory || f.isLink) continue;
-                GMOldFile *o = [NSEntityDescription insertNewObjectForEntityForName:@"OldFile" inManagedObjectContext:context];
-                o.game = g;
-                o.name = f.name;
-                o.sub = sub;
-                o.size = f.size;
-                o.modified = GMDate(f.mtime);
-                o.sparse = f.sparse;
-                o.place = GMOldArchived;
+            for (GMGameFile *d in files) {
+                [self clearFile:d];
+                if (!d.resolved) continue;
+                NSString *key = GMFold(d.filename);
+                GMEntry *f = local[key];
+                GMEntry *p = parts[key];
+                GMEntry *q = parts[GMFold([d.filename stringByAppendingString:@".download"])];
+                GMEntry *qs = parts[GMFold([d.filename stringByAppendingString:@".state"])];
+                if (!f && !p && !q) {
+                    // Present in one of its other folders, perhaps
+                    f = otherLocal[key];
+                    if (f) {
+                        d.localElsewhere = YES;
+                        d.localFolder = otherDir[key];
+                    }
+                } else if (f) {
+                    d.localFolder = g.folderName;
+                }
+                if (f) {
+                    d.localSize = f.size;
+                    d.localModified = GMDate(f.mtime);
+                    d.localSparse = f.sparse;
+                }
+                if (f && d.bytes < 0) {
+                    d.localStatus = GMFileUnknown;
+                } else if (f && f.size == d.bytes) {
+                    d.localStatus = GMFileOK;
+                } else if (f) {
+                    d.localStatus = GMFileSize;
+                    // A name shared with another product, at the size that one
+                    // lists, is that file: never a reissue
+                    for (GMGameFile *o in index[key]) {
+                        if (o != d && o.bytes == f.size && (o.game != d.game || o.product != d.product)) {
+                            d.localListedElsewhere = YES;
+                            break;
+                        }
+                    }
+                } else if (q || p) {
+                    d.localStatus = GMFilePartial;
+                    d.partialIsDownload = q != nil;
+                    GMFileID fid = GMFileIDOf([tempdir stringByAppendingPathComponent:q ? q.name : p.name]);
+                    d.partialVolume = (int64_t)fid.volume;
+                    d.partialIndex = (int64_t)fid.index;
+                    if (q) {
+                        NSData *state = qs ? [NSData dataWithContentsOfFile:[tempdir stringByAppendingPathComponent:qs.name]] : nil;
+                        GMPartial pt = GMPartialOf(state.length <= 1 << 20 ? state : nil, q.size);
+                        d.localSize = q.size;
+                        d.partialHasState = pt.hasState;
+                        d.partialValid = pt.valid;
+                        d.partialChunks = pt.chunks;
+                        d.partialDone = pt.done;
+                        d.partialStarted = pt.started;
+                    }
+                } else {
+                    d.localStatus = GMFileMissing;
+                }
+            }
+
+            // Local installer-looking files GOG no longer lists, in every
+            // folder of the game
+            [self scanOld:g entries:entries ?: @[] dir:nil known:known index:index context:context];
+            for (NSUInteger k = 0; k < others.count; k++) {
+                [self scanOld:g entries:otherEntries[k] dir:others[k] known:known index:index context:context];
+            }
+
+            // Archived sets, moved into old/<date>/ by a reissue
+            NSString *olddir = [dir stringByAppendingPathComponent:@"old"];
+            for (GMEntry *de in pe ? GMList(olddir) : nil) {
+                if (!de.isDirectory || de.isLink || !GMOldDate(de.name)) continue;
+                NSString *sub = [@"old/" stringByAppendingString:de.name];
+                for (GMEntry *f in GMList([olddir stringByAppendingPathComponent:de.name])) {
+                    if (f.isDirectory || f.isLink) continue;
+                    GMOldFile *o = [NSEntityDescription insertNewObjectForEntityForName:@"OldFile" inManagedObjectContext:context];
+                    o.game = g;
+                    o.name = f.name;
+                    o.sub = sub;
+                    o.size = f.size;
+                    o.modified = GMDate(f.mtime);
+                    o.sparse = f.sparse;
+                    o.place = GMOldArchived;
+                }
             }
         }
     }

@@ -162,175 +162,177 @@ static BOOL GMPresent(GMGameFile *f)
     NSUInteger archived = 0;
 
     for (GMGame *g in library.games) {
-        NSArray<GMGameFile *> *files = g.orderedFiles;
-        NSArray<GMFileSet *> *sets = g.orderedSets;
-        BOOL shown = !g.hidden || s.showHidden;
-        NSString *fallback = [self fallbackOf:files langs:langs];
-        BOOL gameIgnored = [ignore containsObject:GMIgnoreKeyOfGame(g)];
-        g.ignored = gameIgnored;
+        @autoreleasepool {
+            NSArray<GMGameFile *> *files = g.orderedFiles;
+            NSArray<GMFileSet *> *sets = g.orderedSets;
+            BOOL shown = !g.hidden || s.showHidden;
+            NSString *fallback = [self fallbackOf:files langs:langs];
+            BOOL gameIgnored = [ignore containsObject:GMIgnoreKeyOfGame(g)];
+            g.ignored = gameIgnored;
 
-        // Wanted files, and their categories before sets are considered
-        for (GMGameFile *f in files) {
-            f.wanted = shown && [self kindWanted:f settings:s] && [self langWanted:f langs:langs fallback:fallback];
-            f.ignored = gameIgnored || [ignore containsObject:GMIgnoreKeyOfSet(f.set)] || (f.resolved && [ignore containsObject:GMIgnoreKeyOfFile(f)]);
-            if (!f.wanted) {
-                f.category = GMCategoryNone;
-                continue;
-            }
-            GMCategory c = [self baseCategoryOf:f];
-            if (f.ignored) {
-                c = GMCategoryIgnored;
-            } else if (c == GMCategoryGalaxy) {
-                // A partial an unfinished queue item recorded as its own
-                GMFileID partial = { (uint64_t)f.partialVolume, (uint64_t)f.partialIndex, YES };
-                for (GMDownload *d in f.downloads) {
-                    GMRecord *r = d.item.state != GMItemDone ? [GMRecord recordWithJSON:d.record] : nil;
-                    if (r && (GMSameFileID(r.part, partial) || GMSameFileID(r.staged, partial))) c = GMCategoryPartial;
+            // Wanted files, and their categories before sets are considered
+            for (GMGameFile *f in files) {
+                f.wanted = shown && [self kindWanted:f settings:s] && [self langWanted:f langs:langs fallback:fallback];
+                f.ignored = gameIgnored || [ignore containsObject:GMIgnoreKeyOfSet(f.set)] || (f.resolved && [ignore containsObject:GMIgnoreKeyOfFile(f)]);
+                if (!f.wanted) {
+                    f.category = GMCategoryNone;
+                    continue;
                 }
-            } else if (c == GMCategoryOK && f.verifiedMD5 && f.md5 && f.verifiedSize == f.localSize &&
-                       f.verifiedModified && f.localModified &&
-                       GMSameMTime((int64_t)(f.verifiedModified.timeIntervalSince1970 * 1000), (int64_t)(f.localModified.timeIntervalSince1970 * 1000)) && !GMEqualFold(f.verifiedMD5, f.md5)) {
-                c = f.localElsewhere ? GMCategoryElsewhere : GMCategoryReissue;
-            }
-            f.category = c;
-        }
-
-        // Within sets: a reissued part makes its size-matching siblings
-        // unverified, and a missing installer part beside present ones,
-        // or beside older installers for its OS, is a new version
-        int32_t updateSets = 0, newSets = 0;
-        int64_t updateBytes = 0, newBytes = 0;
-        for (GMFileSet *set in sets) {
-            set.ignored = [ignore containsObject:GMIgnoreKeyOfSet(set)];
-            NSArray<GMGameFile *> *members = set.orderedMembers;
-            BOOL reissue = NO, local = NO;
-            for (GMGameFile *f in members) {
-                reissue |= f.category == GMCategoryReissue;
-                local |= GMPresent(f);
-            }
-            // Old installers stand for the game's own product only, so a
-            // missing DLC beside them is still New
-            BOOL olderOS = NO;
-            BOOL own = !members.firstObject.isDLC;
-            for (GMOldFile *o in own ? g.oldFiles : nil) {
-                if (o.place == GMOldUnlisted && [GMOSOfFilename(o.name) isEqual:set.os]) olderOS = YES;
-            }
-            GMCategory worst = GMCategoryNone;
-            int64_t bytes = 0;
-            for (GMGameFile *f in members) {
-                GMCategory c = f.category;
-                if (c == GMCategoryOK && reissue) {
-                    c = GMCategoryUnverified;
-                } else if (c == GMCategoryNew && set.kind == GMKindInstaller && (local || olderOS)) {
-                    c = GMCategoryNewVersion;
+                GMCategory c = [self baseCategoryOf:f];
+                if (f.ignored) {
+                    c = GMCategoryIgnored;
+                } else if (c == GMCategoryGalaxy) {
+                    // A partial an unfinished queue item recorded as its own
+                    GMFileID partial = { (uint64_t)f.partialVolume, (uint64_t)f.partialIndex, YES };
+                    for (GMDownload *d in f.downloads) {
+                        GMRecord *r = d.item.state != GMItemDone ? [GMRecord recordWithJSON:d.record] : nil;
+                        if (r && (GMSameFileID(r.part, partial) || GMSameFileID(r.staged, partial))) c = GMCategoryPartial;
+                    }
+                } else if (c == GMCategoryOK && f.verifiedMD5 && f.md5 && f.verifiedSize == f.localSize &&
+                           f.verifiedModified && f.localModified &&
+                           GMSameMTime((int64_t)(f.verifiedModified.timeIntervalSince1970 * 1000), (int64_t)(f.localModified.timeIntervalSince1970 * 1000)) && !GMEqualFold(f.verifiedMD5, f.md5)) {
+                    c = f.localElsewhere ? GMCategoryElsewhere : GMCategoryReissue;
                 }
                 f.category = c;
-                if (GMCategoryRank(c) > GMCategoryRank(worst)) worst = c;
-                if (GMCategoryFetchable(c) && f.bytes > 0) bytes += f.bytes;
             }
-            set.category = worst;
-            if (GMCategoryUpdating(worst)) {
-                updateSets++;
-                updateBytes += bytes;
-            } else if (worst == GMCategoryNew) {
-                newSets++;
-                newBytes += bytes;
-            }
-        }
 
-        // Per game: counts, the second line of an updated game, and the
-        // views that list it
-        int ncat[GMCategoryCount] = { 0 };
-        BOOL hasLocal = NO;
-        int64_t yours = 0;
-        NSString *gogVersion = nil, *gogBuilt = nil;
-        for (GMGameFile *f in files) {
-            if (!f.wanted) continue;
-            GMCategory c = f.category;
-            ncat[c]++;
-            hasLocal |= GMPresent(f);
-            if (c == GMCategoryReissue || c == GMCategoryNewVersion) {
-                if (!gogVersion) {
-                    gogVersion = f.version;
-                    gogBuilt = f.built;
+            // Within sets: a reissued part makes its size-matching siblings
+            // unverified, and a missing installer part beside present ones,
+            // or beside older installers for its OS, is a new version
+            int32_t updateSets = 0, newSets = 0;
+            int64_t updateBytes = 0, newBytes = 0;
+            for (GMFileSet *set in sets) {
+                set.ignored = [ignore containsObject:GMIgnoreKeyOfSet(set)];
+                NSArray<GMGameFile *> *members = set.orderedMembers;
+                BOOL reissue = NO, local = NO;
+                for (GMGameFile *f in members) {
+                    reissue |= f.category == GMCategoryReissue;
+                    local |= GMPresent(f);
                 }
-                if (c == GMCategoryReissue) {
-                    yours = MAX(yours, (int64_t)(f.localModified.timeIntervalSince1970 * 1000));
-                } else {
-                    for (GMOldFile *o in g.oldFiles) {
-                        if (o.place == GMOldUnlisted && [GMOSOfFilename(o.name) isEqual:f.os]) {
-                            yours = MAX(yours, (int64_t)(o.modified.timeIntervalSince1970 * 1000));
+                // Old installers stand for the game's own product only, so a
+                // missing DLC beside them is still New
+                BOOL olderOS = NO;
+                BOOL own = !members.firstObject.isDLC;
+                for (GMOldFile *o in own ? g.oldFiles : nil) {
+                    if (o.place == GMOldUnlisted && [GMOSOfFilename(o.name) isEqual:set.os]) olderOS = YES;
+                }
+                GMCategory worst = GMCategoryNone;
+                int64_t bytes = 0;
+                for (GMGameFile *f in members) {
+                    GMCategory c = f.category;
+                    if (c == GMCategoryOK && reissue) {
+                        c = GMCategoryUnverified;
+                    } else if (c == GMCategoryNew && set.kind == GMKindInstaller && (local || olderOS)) {
+                        c = GMCategoryNewVersion;
+                    }
+                    f.category = c;
+                    if (GMCategoryRank(c) > GMCategoryRank(worst)) worst = c;
+                    if (GMCategoryFetchable(c) && f.bytes > 0) bytes += f.bytes;
+                }
+                set.category = worst;
+                if (GMCategoryUpdating(worst)) {
+                    updateSets++;
+                    updateBytes += bytes;
+                } else if (worst == GMCategoryNew) {
+                    newSets++;
+                    newBytes += bytes;
+                }
+            }
+
+            // Per game: counts, the second line of an updated game, and the
+            // views that list it
+            int ncat[GMCategoryCount] = { 0 };
+            BOOL hasLocal = NO;
+            int64_t yours = 0;
+            NSString *gogVersion = nil, *gogBuilt = nil;
+            for (GMGameFile *f in files) {
+                if (!f.wanted) continue;
+                GMCategory c = f.category;
+                ncat[c]++;
+                hasLocal |= GMPresent(f);
+                if (c == GMCategoryReissue || c == GMCategoryNewVersion) {
+                    if (!gogVersion) {
+                        gogVersion = f.version;
+                        gogBuilt = f.built;
+                    }
+                    if (c == GMCategoryReissue) {
+                        yours = MAX(yours, (int64_t)(f.localModified.timeIntervalSince1970 * 1000));
+                    } else {
+                        for (GMOldFile *o in g.oldFiles) {
+                            if (o.place == GMOldUnlisted && [GMOSOfFilename(o.name) isEqual:f.os]) {
+                                yours = MAX(yours, (int64_t)(o.modified.timeIntervalSince1970 * 1000));
+                            }
+                        }
+                        for (GMGameFile *m in f.set.members) {
+                            if (GMPresent(m)) yours = MAX(yours, (int64_t)(m.localModified.timeIntervalSince1970 * 1000));
                         }
                     }
-                    for (GMGameFile *m in f.set.members) {
-                        if (GMPresent(m)) yours = MAX(yours, (int64_t)(m.localModified.timeIntervalSince1970 * 1000));
-                    }
                 }
             }
-        }
-        GMCategory worst = GMCategoryNone;
-        for (int c = 1; c < GMCategoryCount; c++) {
-            if (ncat[c] && GMCategoryRank(c) > GMCategoryRank(worst)) worst = c;
-        }
-        int oldCount = 0;
-        for (GMOldFile *o in g.oldFiles) oldCount += o.place == GMOldUnlisted;
-        g.category = worst;
-        g.updateSets = updateSets;
-        g.updateBytes = updateBytes;
-        g.newSets = newSets;
-        g.newBytes = newBytes;
-        g.fetchBytes = updateBytes + newBytes;
-        g.unresolvedCount = ncat[GMCategoryUnresolved];
-        g.oldCount = oldCount;
-        g.yoursAt = yours ? [NSDate dateWithTimeIntervalSince1970:yours / 1000.0] : nil;
-        g.gogVersion = gogVersion;
-        g.gogBuilt = gogBuilt;
-        int16_t views = 0;
-        if (shown && (s.showIgnored || !gameIgnored)) {
-            BOOL update = ncat[GMCategoryReissue] || ncat[GMCategoryUnverified] || ncat[GMCategoryNewVersion] || ncat[GMCategoryGalaxy] ||
-                          ncat[GMCategoryPartial];
-            BOOL missing = ncat[GMCategoryNew] > 0;
-            BOOL suspect = ncat[GMCategorySuspect] > 0;
-            views |= 1 << GMViewAll;
-            if (update) views |= 1 << GMViewUpdates;
-            if (missing) views |= 1 << GMViewMissing;
-            if (hasLocal && !update && !missing && !suspect) views |= 1 << GMViewDownloaded;
-            if (oldCount) views |= 1 << GMViewOld;
-            for (int v = 0; v < GMViewOld; v++) counts[v] += (views >> v) & 1;
-        }
-        g.views = views;
+            GMCategory worst = GMCategoryNone;
+            for (int c = 1; c < GMCategoryCount; c++) {
+                if (ncat[c] && GMCategoryRank(c) > GMCategoryRank(worst)) worst = c;
+            }
+            int oldCount = 0;
+            for (GMOldFile *o in g.oldFiles) oldCount += o.place == GMOldUnlisted;
+            g.category = worst;
+            g.updateSets = updateSets;
+            g.updateBytes = updateBytes;
+            g.newSets = newSets;
+            g.newBytes = newBytes;
+            g.fetchBytes = updateBytes + newBytes;
+            g.unresolvedCount = ncat[GMCategoryUnresolved];
+            g.oldCount = oldCount;
+            g.yoursAt = yours ? [NSDate dateWithTimeIntervalSince1970:yours / 1000.0] : nil;
+            g.gogVersion = gogVersion;
+            g.gogBuilt = gogBuilt;
+            int16_t views = 0;
+            if (shown && (s.showIgnored || !gameIgnored)) {
+                BOOL update = ncat[GMCategoryReissue] || ncat[GMCategoryUnverified] || ncat[GMCategoryNewVersion] || ncat[GMCategoryGalaxy] ||
+                              ncat[GMCategoryPartial];
+                BOOL missing = ncat[GMCategoryNew] > 0;
+                BOOL suspect = ncat[GMCategorySuspect] > 0;
+                views |= 1 << GMViewAll;
+                if (update) views |= 1 << GMViewUpdates;
+                if (missing) views |= 1 << GMViewMissing;
+                if (hasLocal && !update && !missing && !suspect) views |= 1 << GMViewDownloaded;
+                if (oldCount) views |= 1 << GMViewOld;
+                for (int v = 0; v < GMViewOld; v++) counts[v] += (views >> v) & 1;
+            }
+            g.views = views;
 
-        // Old: Superseded when an installer set of the game itself for
-        // its OS is wholly in place and wanted, else Only copy; Old?
-        // until every file has a name
-        for (GMOldFile *o in g.oldFiles) {
-            if (o.place == GMOldElsewhere) {
-                o.verdict = GMOldNotOld;
-                continue;
-            }
-            if (!shown) {
-                o.verdict = GMOldNotOld;
-                continue;
-            }
-            if (o.place == GMOldArchived) {
-                o.verdict = GMOldReplaced;
-                archived++;
-                continue;
-            }
-            NSString *os = GMOSOfFilename(o.name);
-            BOOL current = NO;
-            for (GMFileSet *set in sets) {
-                NSArray<GMGameFile *> *members = set.orderedMembers;
-                if (current || set.kind != GMKindInstaller || ![set.os isEqual:os] || members.firstObject.isDLC) continue;
-                BOOL any = NO, all = YES;
-                for (GMGameFile *f in members) {
-                    any |= f.wanted;
-                    all &= f.localStatus == GMFileOK && !f.localSparse;
+            // Old: Superseded when an installer set of the game itself for
+            // its OS is wholly in place and wanted, else Only copy; Old?
+            // until every file has a name
+            for (GMOldFile *o in g.oldFiles) {
+                if (o.place == GMOldElsewhere) {
+                    o.verdict = GMOldNotOld;
+                    continue;
                 }
-                current = all && any;
+                if (!shown) {
+                    o.verdict = GMOldNotOld;
+                    continue;
+                }
+                if (o.place == GMOldArchived) {
+                    o.verdict = GMOldReplaced;
+                    archived++;
+                    continue;
+                }
+                NSString *os = GMOSOfFilename(o.name);
+                BOOL current = NO;
+                for (GMFileSet *set in sets) {
+                    NSArray<GMGameFile *> *members = set.orderedMembers;
+                    if (current || set.kind != GMKindInstaller || ![set.os isEqual:os] || members.firstObject.isDLC) continue;
+                    BOOL any = NO, all = YES;
+                    for (GMGameFile *f in members) {
+                        any |= f.wanted;
+                        all &= f.localStatus == GMFileOK && !f.localSparse;
+                    }
+                    current = all && any;
+                }
+                o.verdict = !named ? GMOldMaybe : current ? GMOldSuperseded : GMOldOnlyCopy;
+                [(!named ? maybe : current ? sup : only) addObject:o];
             }
-            o.verdict = !named ? GMOldMaybe : current ? GMOldSuperseded : GMOldOnlyCopy;
-            [(!named ? maybe : current ? sup : only) addObject:o];
         }
     }
     folder.countUpdates = counts[GMViewUpdates];
