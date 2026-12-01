@@ -51,8 +51,7 @@ There is a command line (`gogmanager`) too, which needs no server.
 
 ## Install
 
-The first release is still to come. Once it is out, it will be on the
-[Releases](https://github.com/ashalkhakov/GOGManager/releases/latest)
+From the [Releases](https://github.com/ashalkhakov/GOGManager/releases/latest)
 page:
 
 | Platform | Download | What's in it |
@@ -62,7 +61,7 @@ page:
 | Linux x86_64 | `GOGManager-*.AppImage` | The app; `--server` runs the server, `--cli` the command line |
 | Windows | `GOGManager-*.msi` | The app, the server and the command line |
 
-Until then, build it yourself ([Building](#building)).
+Or build it yourself ([Building](#building)).
 
 ### 1. Run the server
 
