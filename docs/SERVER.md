@@ -126,7 +126,7 @@ The AppImage carries the server and the command line:
     ./GOGManager-*.AppImage --server -Library ~/GOG -Data ~/.local/share/gogmanager-server -Port 8080
     ./GOGManager-*.AppImage --cli status ~/GOG
 
-On macOS they are inside the app (`GOGManager.app/Contents/MacOS/gogmanager-server`),
+On macOS they are inside the app (`GOGManager.app/Contents/Helpers/gogmanager-server`),
 on Windows in the installer's runtime beside the app.
 
 ## Signing in with Keycloak (or another OpenID Connect provider)

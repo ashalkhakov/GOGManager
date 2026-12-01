@@ -24,6 +24,12 @@
 	<string>1</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>Copyright (C) 2026 Artyom Shalkhakov. Free and unencumbered software released into the public domain (the Unlicense); a port of magog by Christopher Wellons.</string>
+	<!-- Updates (AppKit/GMUpdater.h): the newest release's appcast, signed
+	     with the key the release workflow's SPARKLE_PRIVATE_KEY is. -->
+	<key>SUFeedURL</key>
+	<string>https://github.com/ashalkhakov/GOGManager/releases/latest/download/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>9cBO16YcwJZy7uzpT8tSbD/UnYF9HNTekubfnW8WlUE=</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>14.0</string>
 	<key>NSMainNibFile</key>

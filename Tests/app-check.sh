@@ -30,7 +30,7 @@ if [ "${GM_CHECK_OIDC:-}" = 1 ]; then
 fi
 "$server" -Library "$work/library" -Data "$work/data" -Port "$port" -Localhost YES > "$work/server.log" 2>&1 &
 pid=$!
-trap 'kill $pid $oidc 2>/dev/null; wait $pid 2>/dev/null; rm -rf "$work"' EXIT
+trap 'kill $pid $oidc 2>/dev/null; wait $pid 2>/dev/null || true; rm -rf "$work"' EXIT
 for _ in $(seq 1 100); do
   curl -sf -o /dev/null "http://127.0.0.1:$port/odata/" && break
   sleep 0.2

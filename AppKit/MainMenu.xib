@@ -23,6 +23,9 @@
 <menuItem title="About GOGManager" keyEquivalent="" id="about">
   <connections><action selector="orderFrontStandardAboutPanel:" target="-2" id="aboutAction"/></connections>
 </menuItem>
+<menuItem title="Check for Updates…" keyEquivalent="" tag="1001" id="checkForUpdatesItem">
+  <connections><action selector="checkForUpdates:" target="appDelegate" id="checkForUpdatesItemAction"/></connections>
+</menuItem>
 <menuItem isSeparatorItem="YES" id="s1"/>
 <menuItem title="Preferences…" keyEquivalent="," id="prefs">
   <connections><action selector="showPreferences:" target="appDelegate" id="prefsAction"/></connections>

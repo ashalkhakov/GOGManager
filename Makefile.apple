@@ -35,7 +35,8 @@ CORE_H = $(wildcard Core/*.h)
 INC = -ICore $(addprefix -F,$(ODATAKIT_DIRS))
 LIBS = $(addprefix -F,$(ODATAKIT_DIRS)) $(addprefix -Wl$(comma)-rpath$(comma),$(ODATAKIT_DIRS)) \
 	-framework ODataService -framework HTTPServerKit -framework ODataIncrementalStore -framework OTelKit -framework ODataKit \
-	-framework CoreData -framework Foundation
+	-framework CoreData -framework Foundation \
+	-Wl,-rpath,@executable_path/../Frameworks
 
 .PHONY: all check install installcheck clean
 APP = $(BUILD)/GOGManager.app
@@ -64,9 +65,14 @@ $(BUILD)/gm-core-check: Tests/GMCoreCheck.m $(CORE) $(CORE_H)
 # views' names), its windows and menus (the XIBs compiled), the model and
 # the icon in its resources. Signed in to a server by ODataSync's
 # ODataSignIn, so it links ODataSync too.
-APP_SOURCES = $(wildcard AppKit/*.m)
+# The updater's Apple half (AppKit/GMUpdater.h); the GNUstep half is the GNUmakefile's.
+APP_SOURCES = $(filter-out AppKit/GMUpdater-GNUstep.m,$(wildcard AppKit/*.m))
 XIBS = $(wildcard AppKit/*.xib)
-APP_LIBS = -framework ODataSync -Wl,-rpath,@executable_path/../Frameworks -framework AppKit
+# Sparkle, the app's updates (AppKit/GMUpdater-Apple.m), by the version
+# .github/pins.env names, in .deps.
+SPARKLE_DIR = $(abspath $(ODATAKIT_DEPS)/Sparkle.xcframework/macos-arm64_x86_64)
+APP_LIBS = -F$(SPARKLE_DIR) -Wl,-rpath,$(SPARKLE_DIR) -framework Sparkle \
+	-framework ODataSync -Wl,-rpath,@executable_path/../Frameworks -framework AppKit
 # Signed as the same app each build (the first valid Apple Development
 # identity, by hash: a revoked one can share its name), so the Keychain
 # item of its server sign-in stays its own across rebuilds; without one,
@@ -74,9 +80,10 @@ APP_LIBS = -framework ODataSync -Wl,-rpath,@executable_path/../Frameworks -frame
 SIGN_IDENTITY ?= $(or $(shell security find-identity -v -p codesigning 2>/dev/null | grep -v CSSMERR | grep '"Apple Development' | awk '{print $$2}' | head -1),-)
 $(APP): $(APP_SOURCES) $(wildcard AppKit/*.h) $(XIBS) AppKit/Info.plist Icons/GOGManager.icns $(CORE) $(CORE_H) $(BUILD)/GOGManager.momd \
 		$(ODATAKIT_DEPS)/ODataKit.xcframework
+	@test -d $(SPARKLE_DIR) || { echo "no Sparkle in $(ODATAKIT_DEPS): gnustep-release-actions' scripts/deps.sh apple fetches what .github/pins.env names"; exit 1; }
 	rm -rf $@ && mkdir -p $@/Contents/MacOS $@/Contents/Resources
 	cp AppKit/Info.plist $@/Contents/
-	$(CC) $(FLAGS) $(INC) -IAppKit $(APP_SOURCES) $(CORE) $(LIBS) $(APP_LIBS) -o $@/Contents/MacOS/GOGManager
+	$(CC) $(FLAGS) $(INC) -F$(SPARKLE_DIR) -IAppKit $(APP_SOURCES) $(CORE) $(LIBS) $(APP_LIBS) -o $@/Contents/MacOS/GOGManager
 	for x in $(XIBS); do xcrun ibtool --errors --compile $@/Contents/Resources/$$(basename $$x .xib).nib $$x >/dev/null \
 	  || { echo "$$x does not compile (ibtool --errors --compile)"; rm -rf $@; exit 1; }; done
 	cp -R $(BUILD)/GOGManager.momd Icons/GOGManager.icns $@/Contents/Resources/
@@ -91,9 +98,11 @@ check: all
 	GM_CHECK_OIDC=1 Tests/with-fake-gog.sh Tests/app-check.sh $(BUILD)/gogmanager-server $(APP)/Contents/MacOS/GOGManager
 
 # The app as it ships: the frameworks it links inside it, from the
-# XCFrameworks' macOS slices; the server and the command line beside its
-# executable, the model where they find it.
-APP_FRAMEWORKS = $(foreach d,$(ODATAKIT_DIRS),$(wildcard $(d)/*.framework))
+# XCFrameworks' macOS slices; the server and the command line in its
+# Contents/Helpers (not beside its executable: on a case-insensitive disk
+# gogmanager would replace GOGManager), the model beside them, where they
+# find it.
+APP_FRAMEWORKS = $(foreach d,$(ODATAKIT_DIRS) $(SPARKLE_DIR),$(wildcard $(d)/*.framework))
 install: all
 	@test -n "$(DESTDIR)" || { echo "install: give DESTDIR"; exit 1; }
 	mkdir -p $(DESTDIR)
@@ -101,12 +110,13 @@ install: all
 	ditto $(APP) $(DESTDIR)/GOGManager.app
 	mkdir -p $(DESTDIR)/GOGManager.app/Contents/Frameworks
 	for f in $(APP_FRAMEWORKS); do ditto $$f $(DESTDIR)/GOGManager.app/Contents/Frameworks/$$(basename $$f) || exit 1; done
-	cp $(BUILD)/gogmanager-server $(BUILD)/gogmanager $(DESTDIR)/GOGManager.app/Contents/MacOS/
-	ditto $(BUILD)/GOGManager.momd $(DESTDIR)/GOGManager.app/Contents/MacOS/GOGManager.momd
+	mkdir -p $(DESTDIR)/GOGManager.app/Contents/Helpers
+	cp $(BUILD)/gogmanager-server $(BUILD)/gogmanager $(DESTDIR)/GOGManager.app/Contents/Helpers/
+	ditto $(BUILD)/GOGManager.momd $(DESTDIR)/GOGManager.app/Contents/Helpers/GOGManager.momd
 
 # The installed app driven from within against its own server.
 installcheck:
-	Tests/with-fake-gog.sh Tests/app-check.sh $(DESTDIR)/GOGManager.app/Contents/MacOS/gogmanager-server $(DESTDIR)/GOGManager.app/Contents/MacOS/GOGManager
+	Tests/with-fake-gog.sh Tests/app-check.sh $(DESTDIR)/GOGManager.app/Contents/Helpers/gogmanager-server $(DESTDIR)/GOGManager.app/Contents/MacOS/GOGManager
 
 clean:
 	rm -rf $(BUILD)

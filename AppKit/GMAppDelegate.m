@@ -8,6 +8,8 @@
 #import "GMView.h"
 #import "GMFinalize.h"
 #import "GMSession.h"
+#import "GMUpdater.h"
+#include <string.h>
 #import <ODataSync/ODataSignIn.h>
 
 /* The self-test's sign-ins, kept in memory: never the user's Keychain. */
@@ -34,6 +36,41 @@
     GMPreferencesController *_preferences;
     NSURL *_signInPage;
     NSString *_selfTest;  // the server to test against, or nil
+    GMUpdater *_updater;
+}
+
+/* Selectors by name: GNUstep's runtime gives a XIB's actions other
+   pointers than @selector()'s. */
+static BOOL GMSameAction(SEL a, SEL b)
+{
+    return a && b && strcmp(sel_getName(a), sel_getName(b)) == 0;
+}
+
+enum { GMCheckForUpdatesTag = 1001 };
+
+/* Updates, set up before the app finishes launching (as Sparkle asks), not
+   started in a self-test, which reaches no network; Check for Updates…
+   gone where there is no updater (Linux). */
+- (void)applicationWillFinishLaunching:(NSNotification *)note
+{
+    BOOL selfTest = [[NSProcessInfo processInfo].arguments containsObject:@"--self-test"];
+    _updater = [[GMUpdater alloc] initStarting:!selfTest];
+    if (!_updater.available) {
+        NSMenu *menu = [[NSApp mainMenu] itemAtIndex:0].submenu;
+        NSInteger index = [menu indexOfItemWithTag:GMCheckForUpdatesTag];
+        if (index >= 0) [menu removeItemAtIndex:index];
+    }
+}
+
+- (IBAction)checkForUpdates:(id)sender
+{
+    [_updater checkForUpdates:sender];
+}
+
+- (BOOL)validateMenuItem:(NSMenuItem *)item
+{
+    if (GMSameAction(item.action, @selector(checkForUpdates:))) return _updater.canCheckForUpdates;
+    return YES;
 }
 
 - (void)applicationDidFinishLaunching:(NSNotification *)note

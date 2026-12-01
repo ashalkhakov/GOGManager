@@ -69,10 +69,12 @@ gm-core-check_TOOL_LIBS += $(GM_CORE_LIBS)
 ifneq ($(GM_SERVER_ONLY),yes)
 APP_NAME = GOGManager
 VERSION = 0.0.0
-GOGManager_OBJC_FILES = $(wildcard AppKit/*.m) $(GM_CORE)
+# The updater's GNUstep half (AppKit/GMUpdater.h); the Apple half is Makefile.apple's.
+GOGManager_OBJC_FILES = $(filter-out AppKit/GMUpdater-Apple.m,$(wildcard AppKit/*.m)) $(GM_CORE)
 GOGManager_INCLUDE_DIRS = -ICore -IAppKit $(ODATASYNC_INCLUDE_DIRS)
 GOGManager_OBJCFLAGS = $(GM_FLAGS)
-GOGManager_GUI_LIBS += $(ODATASYNC_LIBS) $(GM_CORE_LIBS)
+# GSUpdater, the stack's: the app's updates (AppKit/GMUpdater-GNUstep.m).
+GOGManager_GUI_LIBS += $(ODATASYNC_LIBS) $(GM_CORE_LIBS) -lGSUpdater
 GOGManager_RESOURCE_FILES = $(wildcard AppKit/*.xib) Icons/GOGManager.png
 GOGManager_MAIN_MODEL_FILE = MainMenu.xib
 GOGManager_APPLICATION_ICON = GOGManager.png

@@ -593,6 +593,7 @@ CMD_CTRL = 'control="YES" command="YES"'
 menus = [
     submenu('appMenu', 'GOGManager', [
         item('about', 'About GOGManager', 'orderFrontStandardAboutPanel:', target='-2'),
+        item('checkForUpdatesItem', 'Check for Updates…', 'checkForUpdates:', target='appDelegate', tag=1001),
         sep('s1'),
         item('prefs', 'Preferences…', 'showPreferences:', ',', target='appDelegate'),
         sep('s2'),
