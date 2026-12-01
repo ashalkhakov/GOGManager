@@ -100,8 +100,8 @@ check: all
 # The app as it ships: the frameworks it links inside it, from the
 # XCFrameworks' macOS slices; the server and the command line in its
 # Contents/Helpers (not beside its executable: on a case-insensitive disk
-# gogmanager would replace GOGManager), the model beside them, where they
-# find it.
+# gogmanager would replace GOGManager), finding the model in its
+# Contents/Resources (codesign refuses anything but code in Helpers).
 APP_FRAMEWORKS = $(foreach d,$(ODATAKIT_DIRS) $(SPARKLE_DIR),$(wildcard $(d)/*.framework))
 install: all
 	@test -n "$(DESTDIR)" || { echo "install: give DESTDIR"; exit 1; }
@@ -112,7 +112,6 @@ install: all
 	for f in $(APP_FRAMEWORKS); do ditto $$f $(DESTDIR)/GOGManager.app/Contents/Frameworks/$$(basename $$f) || exit 1; done
 	mkdir -p $(DESTDIR)/GOGManager.app/Contents/Helpers
 	cp $(BUILD)/gogmanager-server $(BUILD)/gogmanager $(DESTDIR)/GOGManager.app/Contents/Helpers/
-	ditto $(BUILD)/GOGManager.momd $(DESTDIR)/GOGManager.app/Contents/Helpers/GOGManager.momd
 
 # The installed app driven from within against its own server.
 installcheck:

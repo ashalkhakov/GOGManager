@@ -9,8 +9,14 @@
 
 + (NSURL *)defaultModelURL
 {
-    NSString *beside = [[NSBundle mainBundle].executablePath.stringByDeletingLastPathComponent stringByAppendingPathComponent:@"GOGManager.momd"];
-    if ([[NSFileManager defaultManager] fileExistsAtPath:beside]) return [NSURL fileURLWithPath:beside];
+    // Beside the executable (a build, Linux, Windows); the app's resources
+    // for the tools in GOGManager.app/Contents/Helpers (codesign takes
+    // nothing but code there); the main bundle's
+    NSString *dir = [NSBundle mainBundle].executablePath.stringByDeletingLastPathComponent;
+    for (NSString *at in @[ dir, [dir.stringByDeletingLastPathComponent stringByAppendingPathComponent:@"Resources"] ]) {
+        NSString *model = [at stringByAppendingPathComponent:@"GOGManager.momd"];
+        if ([[NSFileManager defaultManager] fileExistsAtPath:model]) return [NSURL fileURLWithPath:model];
+    }
     return [[NSBundle mainBundle] URLForResource:@"GOGManager" withExtension:@"momd"];
 }
 

@@ -16,7 +16,7 @@
 //   Data         where the GOG token, the actions' log and a SQLite store
 //                are kept (default: the store's folder, or here)
 //   Model        the compiled model (default: GOGManager.momd beside the
-//                server)
+//                server, or in the app's Resources)
 //   StoreType    SQLite (the default); PostgreSQL or MySQL (MariaDB too):
 //                FreeCoreData's SQL stores, loaded as lib<type> when not
 //                linked
@@ -339,8 +339,7 @@ static NSError *GMServerError(NSInteger code, NSString *message) {
 
 - (BOOL)makeService:(NSError **)error {
     HSConfiguration *c = self.configuration;
-    NSString *executable = [NSBundle mainBundle].executablePath.stringByDeletingLastPathComponent;
-    NSURL *modelURL = GMURL([c setting:@"Model"]) ?: [NSURL fileURLWithPath:[executable stringByAppendingPathComponent:@"GOGManager.momd"]];
+    NSURL *modelURL = GMURL([c setting:@"Model"]) ?: [GMStore defaultModelURL];
     NSManagedObjectModel *model = [[NSManagedObjectModel alloc] initWithContentsOfURL:modelURL];
     if (!model.entities.count) {
         if (error) *error = GMServerError(NSFileReadNoSuchFileError, [NSString stringWithFormat:@"no model at %@ (-Model)", modelURL.path]);
