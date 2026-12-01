@@ -205,6 +205,28 @@ static NSString *queueStates(NSManagedObjectContext *ctx)
     return [a componentsJoinedByString:@"\n"];
 }
 
+/* The fake GOG told something (Tests/fake-gog.py's POST /_control), or
+   asked what it counted (GET, what nil): its answer, nil if none. */
+static NSDictionary *fakeControl(NSDictionary *what)
+{
+    NSMutableURLRequest *r = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:[[GMHTTP fakeBase] stringByAppendingString:@"/_control"]]];
+    if (what) {
+        r.HTTPMethod = @"POST";
+        r.HTTPBody = [NSJSONSerialization dataWithJSONObject:what options:0 error:NULL];
+        [r setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
+    }
+    __block NSDictionary *answer = nil;
+    dispatch_semaphore_t done = dispatch_semaphore_create(0);
+    [[[NSURLSession sharedSession] dataTaskWithRequest:r
+                                     completionHandler:^(NSData *d, NSURLResponse *response, NSError *e) {
+                                         id j = d && [(NSHTTPURLResponse *)response statusCode] == 200 ? [NSJSONSerialization JSONObjectWithData:d options:0 error:NULL] : nil;
+                                         answer = [j isKindOfClass:[NSDictionary class]] ? j : nil;
+                                         dispatch_semaphore_signal(done);
+                                     }] resume];
+    dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, 30 * NSEC_PER_SEC));
+    return answer;
+}
+
 static void checkDownloads(GMStore *store, GMSession *session, NSManagedObjectContext *ctx, NSString *root, NSString *data)
 {
     NSFileManager *fm = [NSFileManager defaultManager];
@@ -298,24 +320,37 @@ static void checkDownloads(GMStore *store, GMSession *session, NSManagedObjectCo
     CHECK(plan.count == 1 && plan[0].done, @"%@ %@", why, plan.firstObject.error);
     CHECK(![fm fileExistsAtPath:[ashen stringByAppendingPathComponent:@"setup_ashen_reach_1.4.1_(70000).exe"]], @"deleted");
 
-    // Stopped midway, then resumed from the .download and .state: a slow
-    // CDN, the queue stopped after a chunk, started again at full speed
+    // Stopped midway, then resumed from the .download and .state: the CDN
+    // stalls after the first chunk (the fake GOG holds the rest back), the
+    // queue is stopped there and started again once the CDN goes on. The
+    // resumed download asks only for the rest.
     NSFileManager *f = fm;
-    [f removeItemAtPath:[ashen stringByAppendingPathComponent:@"setup_ashen_reach_1.4.2_(71230)-1.bin"] error:NULL];
+    NSString *ashenName = @"setup_ashen_reach_1.4.2_(71230)-1.bin";
+    [f removeItemAtPath:[ashen stringByAppendingPathComponent:ashenName] error:NULL];
     rescan(ctx);
+    CHECK(fakeControl(@{ @"stall": ashenName, @"after": @(GMChunkSize) }));
     GMQueue *slow = [[GMQueue alloc] initWithStore:store gog:gog dataFolder:data];
-    slow.rate = 4 << 20;
     [slow start];
     sum = [slow addSets:setsIn(ctx, GMViewUpdates, 1001) anyFile:NO adopt:NO];
     CHECK(sum.items == 1, @"%@", sum.summary);
-    NSString *state = [ashen stringByAppendingPathComponent:@"!Temp/ashen_reach/setup_ashen_reach_1.4.2_(71230)-1.bin.state"];
-    for (int i = 0; i < 200; i++) {
-        BOOL plain = NO;
-        NSData *st = GMStateDecode([NSData dataWithContentsOfFile:state] ?: [NSData data], &plain);
-        if (st.length == 2 && ((const uint8_t *)st.bytes)[0] == GMChunkDone) break;
-        [NSThread sleepForTimeInterval:0.1];
+    // The first chunk sent, then taken (its bytes counted as done)
+    BOOL firstDone = NO;
+    for (int i = 0; i < 600 && !firstDone; i++) {
+        __block int64_t got = 0;
+        if ([fakeControl(nil)[@"stalled"] integerValue] > 0) {
+            [ctx performBlockAndWait:^{
+                for (GMDownload *d in [ctx executeFetchRequest:[NSFetchRequest fetchRequestWithEntityName:@"Download"] error:NULL]) {
+                    [ctx refreshObject:d mergeChanges:NO];
+                    if ([d.filename isEqual:ashenName]) got = d.bytesDone;
+                }
+            }];
+        }
+        firstDone = got >= GMChunkSize;
+        if (!firstDone) [NSThread sleepForTimeInterval:0.1];
     }
+    CHECK(firstDone, @"the first chunk not taken in 60 s: %@", queueStates(ctx));
     [slow stop];
+    CHECK(fakeControl(@{ @"release": ashenName }));
     CHECK([f fileExistsAtPath:[ashen stringByAppendingPathComponent:@"!Temp/ashen_reach/setup_ashen_reach_1.4.2_(71230)-1.bin.download"]], @"%@", queueStates(ctx));
     [session countRequest];
     GMQueue *again = [[GMQueue alloc] initWithStore:store gog:gog dataFolder:data];
@@ -323,6 +358,8 @@ static void checkDownloads(GMStore *store, GMSession *session, NSManagedObjectCo
     CHECK([again waitIdle:120], @"%@", queueStates(ctx));
     CHECK([[NSData dataWithContentsOfFile:[ashen stringByAppendingPathComponent:@"setup_ashen_reach_1.4.2_(71230)-1.bin"]] isEqual:GMFakeContent(2, 12582912)],
           @"resumed: %@", queueStates(ctx));
+    NSNumber *from = fakeControl(nil)[[@"from " stringByAppendingString:ashenName]];
+    CHECK(from.longLongValue == GMChunkSize, @"resumed from byte %@, not after the first chunk", from);
     [again stop];
 }
 

@@ -21,6 +21,12 @@
 #   {"fail": "<path part>", "status": N, "times": K}  the next K requests
 #                                          whose path holds it answered N
 #   {"expire": true}                       the access token refused (401)
+#   {"stall": "<filename>", "after": N}    its downloads send N bytes, then
+#                                          wait (a transfer stopped midway)
+#   {"release": "<filename>"}              the stalled downloads go on
+#                                          (counted: "stalled" once one
+#                                          waits; "from <filename>" where
+#                                          its last ranged download began)
 # GET /_control gives the requests counted, by kind.
 #
 # This is free and unencumbered software released into the public domain.
@@ -48,6 +54,7 @@ class Library:
         self.owned_extra = data.get('ownedExtra', [])  # owned ids that are not listed games (DLCs, packs)
         self.requires = {str(k): v for k, v in data.get('requires', {}).items()}
         self.fails = []
+        self.stalls = {}  # filename -> [bytes sent before waiting, threading.Event released]
         self.expired = False
         self.counts = {}
         self.files = {}
@@ -126,6 +133,30 @@ class Handler(BaseHTTPRequestHandler):
         if not head:
             self.wfile.write(body)
 
+    def stalled(self, status, body, headers, at, stall):
+        """The body to `after` (from `at` in the file), then nothing until
+        released: a transfer the client stops midway."""
+        after, released = stall
+        cut = max(0, min(len(body), after - at))
+        if cut == len(body):  # all of it before the stall: answered as usual
+            return self.answer(status, body, 'application/octet-stream', headers)
+        self.send_response(status)
+        self.send_header('Content-Type', 'application/octet-stream')
+        self.send_header('Content-Length', str(len(body)))
+        self.send_header('Connection', 'close')  # held: never reused for another request
+        for k, v in headers.items():
+            self.send_header(k, v)
+        self.end_headers()
+        self.close_connection = True
+        try:
+            self.wfile.write(body[:cut])
+            self.wfile.flush()
+            self.count('stalled')
+            released.wait(120)
+            self.wfile.write(body[cut:])
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
     def count(self, kind):
         with LIB.lock:
             LIB.counts[kind] = LIB.counts.get(kind, 0) + 1
@@ -161,6 +192,10 @@ class Handler(BaseHTTPRequestHandler):
                     LIB.fails.append({'fail': c['fail'], 'status': c.get('status', 500), 'times': c.get('times', 1)})
                 if 'expire' in c:
                     LIB.expired = c['expire']
+                if 'stall' in c:
+                    LIB.stalls[c['stall']] = [c.get('after', 0), threading.Event()]
+                if 'release' in c and c['release'] in LIB.stalls:
+                    LIB.stalls.pop(c['release'])[1].set()
             return self.answer(200, {'ok': True})
         return self.answer(404)
 
@@ -269,8 +304,18 @@ class Handler(BaseHTTPRequestHandler):
                 if lo >= len(b):
                     return self.answer(416, b'', 'application/octet-stream', {'Content-Range': 'bytes */%d' % len(b)})
                 hi = min(hi, len(b) - 1)
+                with LIB.lock:
+                    LIB.counts['from ' + f['filename']] = lo  # where its last ranged download began
+                stall = LIB.stalls.get(f['filename'])
+                if stall and lo < stall[0]:
+                    return self.stalled(206, b[lo:hi + 1], {'ETag': tag, 'Content-Range': 'bytes %d-%d/%d' % (lo, hi, len(b))}, lo, stall)
                 return self.answer(206, b[lo:hi + 1], 'application/octet-stream',
                                    {'ETag': tag, 'Content-Range': 'bytes %d-%d/%d' % (lo, hi, len(b))})
+            with LIB.lock:
+                LIB.counts['from ' + f['filename']] = 0
+            stall = LIB.stalls.get(f['filename'])
+            if stall:
+                return self.stalled(200, b, {'ETag': tag}, 0, stall)
             return self.answer(200, b, 'application/octet-stream', {'ETag': tag})
         return self.answer(404)
 
