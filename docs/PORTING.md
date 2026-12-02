@@ -8,11 +8,7 @@ structure is not. Foundation does what magog wrote itself (JSON, HTTP,
 threads, files), and the library lives in Core Data rather than in
 magog's cache of JSON files.
 
-Level with magog at 6bb09c9 (2026-12-02). The port began from 706149d
-(2026-11-30); of the 37 commits since, those that change what magog
-does were taken (see "Taken from later magog" below); the rest are
-about its C++ (arenas, i686, the compiler), its Dear ImGui window, or
-its JSON-file cache and queue.json, which the store replaces.
+Ported from magog 6bb09c9.
 
 ## Architecture
 
@@ -76,36 +72,6 @@ its JSON-file cache and queue.json, which the store replaces.
   CDN's ETag, which is the file's MD5.
 - The rolling refresh (a thirtieth of records each sync) and the update
   marks (docs/gog-notes.md).
-
-## Taken from later magog
-
-- a97c646: sync falls back to a game's first language, as the view
-  does (GMFallbackLanguage), so a game listed only in German is resolved
-  under an English filter.
-- 2bbd582, 7ba78d5 #13: a listing page that names no page count, or
-  isn't JSON, fails the sync rather than dropping games; at most 1000
-  pages.
-- 4e6d6d9 #98: no platform checked wants no installers.
-- 32ba6b5: a finished item stops refusing its set once its files are
-  gone from the game folder.
-- a3367cd: a game whose only old files are in `old/<date>/` is in the
-  Old view; the Old count is what the view lists.
-- ce57c34, 737a928: a network failure while rechecking, or a staged
-  file that can't be hashed while reconciling, holds the item instead of
-  failing it or forgetting the file.
-- 406e054 #70, #75: a rewritten `.state` is cut to its length; an
-  answer from GOG, and Resume, end the network hold.
-- 7ba78d5 #15: Retry-After and expires_in bounded before multiplying.
-- 406e054 #64: recycling matches a path's exact name before one that
-  differs only in case.
-- 4dd4b7a: adding sets indexes the queue once per batch.
-- 2611c6d: a placed download's folder scan waits while the queue works
-  (four times the last scan, 5 to 60 s).
-- 406e054 #78: an item that leaves a file to another (the same file at
-  the same name, fetched once) records that item (QueueItem.shares, the
-  model's second version); removing it blocks this one, saying so,
-  instead of letting it finish without the file. Nothing is left to an
-  item being removed.
 
 ## Not ported (yet)
 
