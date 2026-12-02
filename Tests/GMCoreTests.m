@@ -6,8 +6,6 @@
 //
 //   GM_MOMD=<GOGManager.momd> Tests/with-fake-gog.sh xctest GMCoreTests.bundle
 //
-// (make check runs it: xcrun xctest on macOS.)
-//
 // This is free and unencumbered software released into the public domain.
 
 #import <XCTest/XCTest.h>
@@ -391,7 +389,7 @@ static NSDictionary *fakeControl(NSDictionary *what)
 
     // Two sets with the same file (the shared second part of Glass
     // Orchard's German and French installers): fetched once, by the first
-    // item, which the second records (both named now). The first removed, the second is
+    // item, which the second records. The first removed, the second is
     // blocked, not left to finish without that file.
     [fm removeItemAtPath:orchard error:NULL];
     [fm removeItemAtPath:orchardBin error:NULL];

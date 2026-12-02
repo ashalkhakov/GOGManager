@@ -27,8 +27,8 @@ typedef NS_ENUM(int16_t, GMViewKind) {
 // Its key in Ignore.
 @property (nonatomic, readonly) NSString *ignoreKey;
 // The language its installers fall back to under the filter's languages:
-// none of them listed in any, the first one listed (as magog's sync and
-// view do). nil when one is, or when langs is empty (every language).
+// none of them listed in any, the first one listed. nil when one is, or
+// when langs is empty (every language).
 - (nullable NSString *)fallbackLanguageFor:(NSArray<NSString *> *)langs;
 @end
 

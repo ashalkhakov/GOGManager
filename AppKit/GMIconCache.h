@@ -1,4 +1,4 @@
-// GMIconCache: each game's icon, as magog shows them beside the titles.
+// GMIconCache: each game's icon, shown beside its title.
 // The sync keeps each game's icon address (GOG's products API); the icon
 // itself is fetched here, once, from GOG's image servers only
 // (GMIconURLAllowed), checked to be a PNG, and kept on disk under the

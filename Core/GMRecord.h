@@ -10,7 +10,6 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-// The durable record of one file of a queue item.
 @interface GMRecord : NSObject
 @property (nonatomic) int64_t item;
 @property (nonatomic) int32_t member;
