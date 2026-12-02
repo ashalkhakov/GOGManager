@@ -39,11 +39,11 @@ for port in 18080 18081; do
   count=0
   for _ in $(seq 1 60); do
     count=$(curl -sf "http://127.0.0.1:$port/odata/Games/\$count" || echo 0)
-    [ "$count" = 4 ] && break
+    [ "$count" = 5 ] && break
     sleep 1
   done
   echo "$port: $count games"
-  [ "$count" = 4 ] || { docker logs gm-sqlite; docker logs gm-postgres; exit 1; }
+  [ "$count" = 5 ] || { docker logs gm-sqlite; docker logs gm-postgres; exit 1; }
 done
 
 docker run -d --name gm-oidc -p 18082:8080 -e GM_JWT_ISSUER=https://accounts.google.com \
