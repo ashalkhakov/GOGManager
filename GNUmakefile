@@ -99,6 +99,14 @@ after-install::
 	@server=$$(find "$(GNUSTEP_TOOLS)" -type f \( -name gogmanager-server -o -name gogmanager-server.exe \) -perm -u+x | head -n 1); \
 	  [ -n "$$server" ] || { echo "install: no gogmanager-server under $(GNUSTEP_TOOLS)"; exit 1; }; \
 	  rm -rf "$$(dirname "$$server")/GOGManager.momd" && cp -R obj/GOGManager.momd "$$(dirname "$$server")/"
+# Windows: the app's launcher in Tools (a shell script) is gogmanager.exe's
+# name to MSYS, which writes one over the other; the app starts from its
+# shortcut, so the launcher goes.
+ifneq ($(filter mingw% windows%,$(GNUSTEP_TARGET_OS)),)
+	@rm -f "$(GNUSTEP_TOOLS)/GOGManager"
+	@[ "$$(head -c 2 "$(GNUSTEP_TOOLS)/gogmanager.exe" 2>/dev/null)" = MZ ] \
+	  || { echo "install: $(GNUSTEP_TOOLS)/gogmanager.exe is missing or not a program"; exit 1; }
+endif
 
 # The fake GOG, on a port of its own for the run.
 GM_FAKE = Tests/with-fake-gog.sh
