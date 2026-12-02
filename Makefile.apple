@@ -6,7 +6,8 @@
 #   make -f Makefile.apple          build/gogmanager-server and
 #                                   build/gogmanager (GOGManager.momd
 #                                   beside them), build/GOGManager.app
-#   make -f Makefile.apple check    the core checked against the fake GOG;
+#   make -f Makefile.apple check    the core's XCTest suites, against the
+#                                   fake GOG (build/GMCoreTests.xctest);
 #                                   the server run, and driven over HTTP;
 #                                   the app's windows and menus loaded,
 #                                   then again signed in (fake Keycloak)
@@ -40,7 +41,7 @@ LIBS = $(addprefix -F,$(ODATAKIT_DIRS)) $(addprefix -Wl$(comma)-rpath$(comma),$(
 
 .PHONY: all check install installcheck clean
 APP = $(BUILD)/GOGManager.app
-all: $(BUILD)/gogmanager-server $(BUILD)/gogmanager $(BUILD)/gm-core-check $(BUILD)/GOGManager.momd $(APP)
+all: $(BUILD)/gogmanager-server $(BUILD)/gogmanager $(BUILD)/GMCoreTests.xctest $(BUILD)/GOGManager.momd $(APP)
 
 $(BUILD)/GOGManager.momd: $(wildcard Model/GOGManager.xcdatamodeld/*/contents)
 	@mkdir -p $(BUILD)
@@ -57,9 +58,18 @@ $(BUILD)/gogmanager: Tool/GMTool.m $(CORE) $(CORE_H)
 	@mkdir -p $(BUILD)
 	$(CC) $(FLAGS) -ICore Tool/GMTool.m $(CORE) -framework CoreData -framework Foundation -o $@
 
-$(BUILD)/gm-core-check: Tests/GMCoreCheck.m $(CORE) $(CORE_H)
-	@mkdir -p $(BUILD)
-	$(CC) $(FLAGS) -ICore Tests/GMCoreCheck.m $(CORE) -framework CoreData -framework Foundation -o $@
+# The core's XCTest suites (Tests/GMCoreTests.m): a bundle run by xctest,
+# Xcode's XCTest linked from its platform folder. Signed as the app is.
+DEVELOPER = $(shell xcode-select -p)
+XCTEST_FRAMEWORKS = $(DEVELOPER)/Platforms/MacOSX.platform/Developer/Library/Frameworks
+XCTEST_LIBS = $(DEVELOPER)/Platforms/MacOSX.platform/Developer/usr/lib
+$(BUILD)/GMCoreTests.xctest: Tests/GMCoreTests.m $(CORE) $(CORE_H)
+	rm -rf $@ && mkdir -p $@/Contents/MacOS
+	printf '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0"><dict><key>CFBundleExecutable</key><string>GMCoreTests</string><key>CFBundleIdentifier</key><string>io.github.ashalkhakov.GMCoreTests</string><key>CFBundlePackageType</key><string>BNDL</string><key>CFBundleName</key><string>GMCoreTests</string></dict></plist>\n' > $@/Contents/Info.plist
+	$(CC) $(FLAGS) -ICore -bundle Tests/GMCoreTests.m $(CORE) \
+	  -F$(XCTEST_FRAMEWORKS) -framework XCTest -Wl,-rpath,$(XCTEST_FRAMEWORKS) -Wl,-rpath,$(XCTEST_LIBS) \
+	  -framework CoreData -framework Foundation -o $@/Contents/MacOS/GMCoreTests
+	codesign --force --sign "$(SIGN_IDENTITY)" $@
 
 # The desktop app: its code (the core too, for the model's classes and the
 # views' names), its windows and menus (the XIBs compiled), the model and
@@ -91,7 +101,7 @@ $(APP): $(APP_SOURCES) $(wildcard AppKit/*.h) $(XIBS) AppKit/Info.plist Icons/GO
 
 check: all
 	python3 Tests/hig-check.py AppKit/*.xib
-	Tests/with-fake-gog.sh $(BUILD)/gm-core-check $(BUILD)/GOGManager.momd
+	GM_MOMD=$(abspath $(BUILD)/GOGManager.momd) Tests/with-fake-gog.sh xcrun xctest $(BUILD)/GMCoreTests.xctest
 	Tests/with-fake-gog.sh python3 Tests/serve-check.py $(BUILD)/gogmanager-server
 	Tests/with-fake-gog.sh Tests/cli-check.sh $(BUILD)/gogmanager
 	Tests/with-fake-gog.sh Tests/app-check.sh $(BUILD)/gogmanager-server $(APP)/Contents/MacOS/GOGManager

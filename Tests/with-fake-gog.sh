@@ -2,7 +2,7 @@
 # Run a command with the fake GOG (Tests/fake-gog.py) listening on a port
 # of its own, GM_FAKE_GOG naming it, and stop it afterwards.
 #
-#   Tests/with-fake-gog.sh obj/gm-core-check obj/GOGManager.momd
+#   GM_MOMD=$PWD/obj/GOGManager.momd Tests/with-fake-gog.sh xctest Tests/GMCoreTests.bundle
 #
 # This is free and unencumbered software released into the public domain.
 set -e

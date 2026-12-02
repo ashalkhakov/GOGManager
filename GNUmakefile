@@ -9,7 +9,8 @@
 #   . /path/to/GNUstep.sh
 #   make                     obj/gogmanager-server and obj/gogmanager, with
 #                            GOGManager.momd beside them; GOGManager.app
-#   make check               the core checked against a fake GOG
+#   make check               the core's XCTest suites (Tests/GNUmakefile,
+#                            tools-xctest) against a fake GOG
 #                            (Tests/fake-gog.py): signing in, syncing,
 #                            scanning, downloading; the server run, and
 #                            driven over HTTP as the app drives it
@@ -39,7 +40,7 @@ ifneq ($(filter mingw% windows%,$(GNUSTEP_TARGET_OS)),)
 GM_CORE_LIBS += -lshell32
 endif
 
-TOOL_NAME = gogmanager-server gogmanager gm-core-check
+TOOL_NAME = gogmanager-server gogmanager
 # The server: the engine, served as OData.
 gogmanager-server_OBJC_FILES = Server/GMServer.m $(GM_CORE)
 gogmanager-server_INCLUDE_DIRS = -ICore $(ODATASERVICE_INCLUDE_DIRS)
@@ -57,11 +58,6 @@ gogmanager_OBJC_FILES = Tool/GMTool.m $(GM_CORE)
 gogmanager_INCLUDE_DIRS = -ICore
 gogmanager_OBJCFLAGS = $(GM_FLAGS)
 gogmanager_TOOL_LIBS += $(GM_CORE_LIBS)
-
-gm-core-check_OBJC_FILES = Tests/GMCoreCheck.m $(GM_CORE)
-gm-core-check_INCLUDE_DIRS = -ICore
-gm-core-check_OBJCFLAGS = $(GM_FLAGS)
-gm-core-check_TOOL_LIBS += $(GM_CORE_LIBS)
 
 # The desktop app, a client of a server: its windows and menus the XIBs;
 # signed in to a server by ODataSync's ODataSignIn. GOGManagerInfo.plist
@@ -104,7 +100,8 @@ GM_FAKE = Tests/with-fake-gog.sh
 
 check:: all
 	python3 Tests/hig-check.py AppKit/*.xib
-	$(GM_FAKE) obj/gm-core-check obj/GOGManager.momd
+	$(MAKE) -C Tests
+	GM_MOMD=$(CURDIR)/obj/GOGManager.momd $(GM_FAKE) xctest Tests/GMCoreTests.bundle
 	$(GM_FAKE) python3 Tests/serve-check.py obj/gogmanager-server
 	$(GM_FAKE) Tests/cli-check.sh obj/gogmanager
 ifneq ($(GM_SERVER_ONLY),yes)
@@ -114,3 +111,6 @@ endif
 
 # The app, under X: xvfb-run where there is no display.
 XVFB = $(if $(DISPLAY),,$(shell command -v xvfb-run >/dev/null 2>&1 && echo xvfb-run -a))
+
+after-clean::
+	$(MAKE) -C Tests clean

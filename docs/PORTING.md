@@ -57,7 +57,7 @@ its JSON-file cache and queue.json, which the store replaces.
 | commands.cpp, cli.cpp | Tool/GMTool.m: `gogmanager` (Tests/cli-check.sh) | done |
 | gui*.cpp, ui.cpp, theme, fonts, image, wuffs | AppKit/ with XIBs (written by Scripts/xibgen.py, checked against the 2014 HIG by Tests/hig-check.py), a library window with a sidebar, over the server (Tests/app-check.sh) | done |
 | jobs.cpp: icons (JOB_ICON) | AppKit/GMIconCache: each game's icon, from GOG's image servers only, kept in the user's caches folder; GMIconTitleCell draws it beside the title | done |
-| faults.cpp, fixture.cpp, selftest.cpp, test/*.cpp | Tests/: GMCoreCheck.m, serve-check.py, the fake GOG (fake-gog.py) | done |
+| faults.cpp, fixture.cpp, selftest.cpp, test/*.cpp | Tests/: GMCoreTests.m (XCTest), serve-check.py, the fake GOG (fake-gog.py) | done |
 
 ## Kept from magog, on purpose
 
