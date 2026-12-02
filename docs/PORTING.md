@@ -17,13 +17,7 @@ Ported from magog 6bb09c9.
                file is to the user), downloads, finalizing, the engine
                that runs syncs, scans and downloads on queues.
     Model/     GOGManager.xcdatamodeld: the one model of the library, the
-               folder, the settings and the downloads. A change is a new
-               version (.xccurrentversion), so stores migrate as they open.
-               Each entity is Category/Extension: momc generates its
-               stored properties as the build goes (Xcode's, FreeCoreData's
-               coredata-model.make), and its class, with its rules (what a
-               file, a set or a queue item is and may do), is Core's
-               (Core/GMGame.m, GMQueueItem.m, ...; GMModel.h names them).
+               folder, the settings and the downloads.
     Server/    gogmanager-server: the store served by ODataKit
                (HTTPServerKit), the engine running beside it, its
                operations as OData actions; sign-in optional (JWT, as
