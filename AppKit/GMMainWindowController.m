@@ -2,6 +2,8 @@
 
 #import "GMMainWindowController.h"
 #import "GMGOGSignInController.h"
+#import "GMIconCache.h"
+#import "GMIconTitleCell.h"
 #import "GMModel.h"
 #import "GMView.h"
 #import "GMFinalize.h"
@@ -94,6 +96,7 @@ static NSString *GMRefusedMessage(NSString *operation)
     CGFloat _sidebarWidth;
     BOOL _choosing;            // the sidebar's selection set by code
     BOOL _asking;              // Status() asked, not answered yet
+    BOOL _iconsDue;            // an icon came: the games table redrawn soon
 }
 
 - (instancetype)initWithConnection:(GMConnection *)connection
@@ -108,6 +111,11 @@ static NSString *GMRefusedMessage(NSString *operation)
         _items = @[];
         _activities = @[];
         _lastView = GMViewUpdates;
+        _icons = [[GMIconCache alloc] initWithFolder:[GMIconCache defaultFolder]];
+        __weak GMMainWindowController *weak = self;
+        _icons.loaded = ^(int64_t gogID) {
+            [weak iconCame];
+        };
         [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(refreshed:) name:GMConnectionDidRefreshNotification object:connection];
     }
     return self;
@@ -656,6 +664,25 @@ static BOOL GMRetryable(GMQueueItem *it)
     }
     if ([key isEqual:@"why"]) return it.why ?: @"";
     return @"";
+}
+
+/* The games' icons beside their titles, fetched as rows are drawn. */
+- (void)tableView:(NSTableView *)table willDisplayCell:(id)cell forTableColumn:(NSTableColumn *)column row:(NSInteger)row
+{
+    if (table != _gamesTable || ![cell isKindOfClass:[GMIconTitleCell class]] || row < 0 || row >= (NSInteger)_games.count) return;
+    GMGame *g = _games[row];
+    [(GMIconTitleCell *)cell setIcon:[_icons iconOfGame:g.gogID url:g.iconURL]];
+}
+
+/* Icons come in bursts: one redraw for those of the next moment. */
+- (void)iconCame
+{
+    if (_iconsDue) return;
+    _iconsDue = YES;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC / 10), dispatch_get_main_queue(), ^{
+        self->_iconsDue = NO;
+        [self->_gamesTable setNeedsDisplay:YES];
+    });
 }
 
 - (void)tableViewSelectionDidChange:(NSNotification *)note

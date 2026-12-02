@@ -43,6 +43,9 @@ NS_ASSUME_NONNULL_BEGIN
 // Told on the coordinator's queue when items changed state; finished
 // says an item was placed (the folder is to be scanned again).
 @property (nonatomic, copy, nullable) void (^changed)(BOOL finished);
+// When changed is told: other jobs still run, or items wait to (the queue
+// still works, so a folder scan can wait for it).
+@property (atomic, readonly) BOOL working;
 // The tests' slow CDN: bytes a second per transfer.
 @property (nonatomic) int64_t rate;
 

@@ -4,6 +4,7 @@
 #import "GMMainWindowController.h"
 #import "GMPreferencesController.h"
 #import "GMGOGSignInController.h"
+#import "GMIconTitleCell.h"
 #import "GMModel.h"
 #import "GMView.h"
 #import "GMFinalize.h"
@@ -288,6 +289,9 @@ static void GMExpect(BOOL ok, NSString *what)
                  main.sidebar.dataSource == (id)main && main.activitiesTable.dataSource == (id)main,
              @"MainWindow.xib: the tables' data sources are not its controller");
     GMExpect(main.mainSplit.delegate == (id)main, @"MainWindow.xib: the split view's delegate is not its controller");
+    NSTableColumn *gameColumn = [main.gamesTable tableColumnWithIdentifier:@"title"];
+    GMExpect([gameColumn.dataCell isKindOfClass:[GMIconTitleCell class]] && main.gamesTable.rowHeight >= 24,
+             @"MainWindow.xib: the games' Game column draws no icons");
     GMExpect(main.window.toolbar.items.count >= 5, [NSString stringWithFormat:@"MainWindow.xib: the toolbar has %lu items", (unsigned long)main.window.toolbar.items.count]);
     for (NSTableView *t in @[ main.gamesTable, main.filesOutline, main.queueTable ]) {
         GMExpect(t.menu.numberOfItems > 0, [NSString stringWithFormat:@"MainWindow.xib: %@ has no context menu", t.identifier]);
@@ -342,12 +346,19 @@ static void GMExpect(BOOL ok, NSString *what)
     [main sync:nil];
     GMExpect([self until:^BOOL {
                  GMLibraryFolder *f = [self->_connection all:@"Library"].firstObject;
-                 return f.countMissing == 3;
+                 return f.countMissing == 4;
              } seconds:120],
-             @"the sync did not show three games missing");
+             @"the sync did not show four games missing");
     [main selectPlace:GMViewMissing];
     // The games come as a job: the window shows them when they do
-    GMExpect([self until:^BOOL { return main.shownGames.count == 3; } seconds:30], [NSString stringWithFormat:@"the Missing view lists %lu games", (unsigned long)main.shownGames.count]);
+    GMExpect([self until:^BOOL { return main.shownGames.count == 4; } seconds:30], [NSString stringWithFormat:@"the Missing view lists %lu games", (unsigned long)main.shownGames.count]);
+    // Their icons, from GOG's image servers (the fake's), as the rows are drawn
+    [main.gamesTable display];
+    GMExpect([self until:^BOOL {
+                 [main.gamesTable display];
+                 return main.icons.loadedCount >= 4;
+             } seconds:30],
+             [NSString stringWithFormat:@"%lu icons loaded of the Missing view's 4", (unsigned long)main.icons.loadedCount]);
     GMExpect(!main.primaryButton.isHidden && [main.primaryButton.title isEqual:@"Download All Missing"], @"Missing has no Download All Missing");
     __block BOOL allowed = NO;
     [_connection call:@"AllowChanges" parameters:@{ @"Allow": @YES } done:^(id r, NSString *p) {

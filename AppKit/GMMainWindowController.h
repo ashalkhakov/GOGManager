@@ -15,6 +15,7 @@
 #pragma once
 #import <Cocoa/Cocoa.h>
 #import "GMConnection.h"
+#import "GMIconCache.h"
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -95,6 +96,8 @@ typedef NS_ENUM(NSInteger, GMPlace) {
 // The games the shown view lists (the self-test reads them), the view
 // (the last one shown, on a server's page), the queue paused as a whole.
 @property (nonatomic, readonly, copy) NSArray *shownGames;
+// The games' icons (the self-test's).
+@property (nonatomic, readonly, strong) GMIconCache *icons;
 @property (nonatomic, readonly) NSInteger selectedView;
 @property (nonatomic, readonly) BOOL allPaused;
 

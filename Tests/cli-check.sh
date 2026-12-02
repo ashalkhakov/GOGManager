@@ -20,16 +20,16 @@ fail() { echo "cli-check: $*" >&2; exit 1; }
 gm login 'https://embed.gog.com/on_login_success?origin=client&code=wrong' 2>/dev/null && fail "a wrong code signed in"
 gm login 'https://embed.gog.com/on_login_success?origin=client&code=fake-login-code' | grep -q 'signed in as 42' || fail "login"
 gm sync 2> "$work/sync.log" || { cat "$work/sync.log" >&2; fail "sync"; }
-grep -q 'library: 4 games' "$work/sync.log" || fail "the sync's report"
+grep -q 'library: 5 games' "$work/sync.log" || fail "the sync's report"
 gm status "$library" > "$work/status" 2>/dev/null || fail "status"
-grep -q '^Missing 3$' "$work/status" || { cat "$work/status" >&2; fail "three games missing"; }
+grep -q '^Missing 4$' "$work/status" || { cat "$work/status" >&2; fail "four games missing"; }
 gm plan missing > "$work/plan" 2>/dev/null || fail "plan"
-grep -q '^Missing: 3 games, 7 files' "$work/plan" || { cat "$work/plan" >&2; fail "the plan"; }
+grep -q '^Missing: 4 games, 9 files' "$work/plan" || { cat "$work/plan" >&2; fail "the plan"; }
 gm fetch missing 2> "$work/fetch.log" && fail "fetched into a read-only folder"
 gm allow 2>/dev/null && fail "allowed without --yes"
 gm allow --yes || fail "allow"
 gm queue retry 1 > /dev/null 2>&1 || true
-for id in 2 3 4 5 6; do gm queue retry $id > /dev/null 2>&1 || true; done
+for id in 2 3 4 5 6 7; do gm queue retry $id > /dev/null 2>&1 || true; done
 gm status "$library" > "$work/status" 2>/dev/null || fail "status after"
 grep -q '^Missing 0$' "$work/status" || { cat "$work/status" >&2; gm queue list >&2; fail "nothing missing after the fetch"; }
 [ -f "$library/kestrel_run/setup_kestrel_run_1.0.exe" ] || fail "the installer in its folder"

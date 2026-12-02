@@ -13,6 +13,9 @@ enum : NSUInteger { GMLogMax = 64 * 1024 };  // characters of an activity's repo
     dispatch_queue_t _viewQ;    // the view, worked out again
     dispatch_source_t _timer;
     BOOL _viewDue, _viewRunning;
+    GMMillis _scanAt;           // when the folder scan asked for is due (on _viewQ), 0 if none
+    uint64_t _scanGen;
+    GMMillis _lastScanMS;       // how long the last such scan took
     NSString *_root;
     BOOL _observing;
 }
@@ -32,7 +35,7 @@ enum : NSUInteger { GMLogMax = 64 * 1024 };  // characters of an activity's repo
         _viewQ = dispatch_queue_create("gogmanager.view", DISPATCH_QUEUE_SERIAL);
         __weak GMEngine *weak = self;
         _queue.changed = ^(BOOL finished) {
-            if (finished) [weak rescanSoon];
+            if (finished) [weak rescanAfterPlacing];
         };
         _session.changed = ^(GMToken *token, NSString *problem) {
             [weak account:token problem:problem];
@@ -349,19 +352,42 @@ static int GMBusy;
 
 - (void)rescanSoon
 {
+    [self rescanIn:500];
+}
+
+/* A placed download's folder scan: soon once the queue is done; while it
+   still works, after four times the last scan's time (5 to 60 s), so a
+   long queue doesn't scan the whole folder for each item it places. */
+- (void)rescanAfterPlacing
+{
+    [self rescanIn:_queue.working ? MIN(MAX(4 * _lastScanMS, 5000), GMMinute) : 500];
+}
+
+/* The folder scanned again in ms, or sooner if one is already due sooner. */
+- (void)rescanIn:(GMMillis)ms
+{
     dispatch_async(_viewQ, ^{
-        if (self->_viewDue) return;
+        GMMillis due = GMNow() + ms;
+        if (self->_scanAt && self->_scanAt <= due) return;
+        self->_scanAt = due;
         self->_viewDue = YES;
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC / 2), self->_work, ^{
-            self->_viewDue = NO;
-            [self fresh:^(NSManagedObjectContext *c) {
-                GMLibraryFolder *f = [c executeFetchRequest:[NSFetchRequest fetchRequestWithEntityName:@"Library"] error:NULL].firstObject;
-                GMLibrary *lib = [[GMLibrary alloc] initWithContext:c];
-                if (!f.root.length) return;
-                [GMScan scanFolder:f library:lib];
-                [GMView computeForFolder:f library:lib settings:GMSettingsIn(c)];
-                [c save:NULL];
-            }];
+        uint64_t gen = ++self->_scanGen;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)ms * NSEC_PER_MSEC), self->_viewQ, ^{
+            if (gen != self->_scanGen) return;  // one due sooner took its place
+            self->_scanAt = 0;
+            dispatch_async(self->_work, ^{
+                GMMillis began = GMNow();
+                [self fresh:^(NSManagedObjectContext *c) {
+                    GMLibraryFolder *f = [c executeFetchRequest:[NSFetchRequest fetchRequestWithEntityName:@"Library"] error:NULL].firstObject;
+                    GMLibrary *lib = [[GMLibrary alloc] initWithContext:c];
+                    if (!f.root.length) return;
+                    [GMScan scanFolder:f library:lib];
+                    [GMView computeForFolder:f library:lib settings:GMSettingsIn(c)];
+                    [c save:NULL];
+                }];
+                self->_lastScanMS = GMNow() - began;
+            });
+            self->_viewDue = NO;  // queued on _work, which waitIdle waits for
         });
     });
 }

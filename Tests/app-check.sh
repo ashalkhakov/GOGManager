@@ -37,7 +37,7 @@ for _ in $(seq 1 100); do
 done
 # Its defaults its own: the check leaves the user's alone
 status=0
-HOME="$work" "$app" --self-test "http://127.0.0.1:$port/" -ServerURL "http://127.0.0.1:$port/" || status=$?
+HOME="$work" GM_ICON_CACHE="$work/icons" "$app" --self-test "http://127.0.0.1:$port/" -ServerURL "http://127.0.0.1:$port/" || status=$?
 [ $status = 0 ] || tail -30 "$work/server.log" >&2
 [ -z "$oidc" ] || echo "fake-oidc: $(curl -s "http://127.0.0.1:$oport/stats")"
 exit $status

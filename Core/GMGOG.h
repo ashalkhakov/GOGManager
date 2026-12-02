@@ -22,6 +22,11 @@ FOUNDATION_EXPORT NSString *GMV2GameURL(int64_t gogID);
 FOUNDATION_EXPORT NSString *const GMOwnedURL;
 // A file's checksum XML beside it: ".xml" before any query.
 FOUNDATION_EXPORT NSString *GMChecksumURL(NSString *url);
+// Whether an icon's address is one of GOG's image servers, over https,
+// a PNG (https://images-N.gog-statics.com/...png): only those are fetched.
+FOUNDATION_EXPORT BOOL GMIconURLAllowed(NSString *_Nullable url);
+// Whether data is a PNG, by its signature.
+FOUNDATION_EXPORT BOOL GMIsPNG(NSData *_Nullable data);
 
 enum : NSUInteger { GMAPIMax = 1 << 23 };  // bytes of one API response
 

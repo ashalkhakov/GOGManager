@@ -5,6 +5,7 @@
 
 enum : int64_t {
     GMMaxAge = GMDay,  // before a game's details are fetched again
+    GMMaxPages = 1000, // listing pages, at most (magog's bound)
 };
 enum : NSUInteger {
     GMIconBatch = 50,  // products per request
@@ -48,6 +49,7 @@ GMAccount *GMAccountIn(NSManagedObjectContext *context)
     if (s.osMac) [oses addObject:@"mac"];
     if (s.osLinux) [oses addObject:@"linux"];
     f.oses = oses.count == 3 ? @[] : oses;
+    f.noOSes = !oses.count;
     NSMutableArray *langs = [NSMutableArray array];
     for (NSString *l in [s.languages componentsSeparatedByString:@","]) {
         if (GMTrim(l).length) [langs addObject:GMTrim(l)];
@@ -65,10 +67,12 @@ static BOOL GMMember(NSArray<NSString *> *set, NSString *s)
     return NO;
 }
 
-- (BOOL)wants:(GMGameFile *)d
+- (BOOL)wants:(GMGameFile *)d fallback:(NSString *)fallback
 {
     if (d.kind == GMKindExtra) return !_noExtras;
-    return (!_oses.count || GMMember(_oses, d.os)) && (!_langs.count || GMMember(_langs, d.language));
+    if (_noOSes || (_oses.count && !GMMember(_oses, d.os))) return NO;
+    if (!_langs.count || !d.language.length) return YES;
+    return fallback ? GMEqualFold(d.language, fallback) : GMMember(_langs, d.language);
 }
 
 @end
@@ -187,8 +191,18 @@ static BOOL GMMember(NSArray<NSString *> *set, NSString *s)
         [self say:pages[@1].error];
         return -1;
     }
-    id total = [pages[@1].JSON isKindOfClass:[NSDictionary class]] ? pages[@1].JSON[@"totalPages"] : nil;
-    int64_t npages = [total isKindOfClass:[NSNumber class]] ? MAX([total longLongValue], 1) : 1;
+    // A page of the listing names how many there are: one that doesn't, or
+    // says fewer than itself while it lists games, is not a listing (an
+    // error page, a cut-off body), and the end of the listing is unknown,
+    // so none of it counts. An empty account's says 0 and lists nothing.
+    NSDictionary *first = [pages[@1].JSON isKindOfClass:[NSDictionary class]] ? pages[@1].JSON : nil;
+    id total = first[@"totalPages"], firstList = first[@"products"];
+    int64_t npages = [total isKindOfClass:[NSNumber class]] ? [total longLongValue] : 0;
+    if (![firstList isKindOfClass:[NSArray class]] || (npages < 1 && [firstList count])) {
+        [self say:[GMListingURL(1) stringByAppendingString:@": not a listing"]];
+        return -1;
+    }
+    npages = MIN(MAX(npages, 1), GMMaxPages);  // GOG's own bound, against a page that says otherwise
     [self stage:@"listing" done:1 of:npages];
     [self parallel:(NSUInteger)npages - 1 run:^(NSUInteger i) {
         GMAnswer *a = [self->_gog getJSON:GMListingURL((int64_t)i + 2) cancel:self->_cancel];
@@ -323,8 +337,10 @@ static BOOL GMMember(NSArray<NSString *> *set, NSString *s)
         NSArray<GMGame *> *games = lib.games;
         for (GMGame *g in games) {
             BOOL m = [marked containsObject:@(g.gogID)];
-            for (GMGameFile *f in g.orderedFiles) {
-                if ([filter wants:f] && f.resolved && !f.nameOnly && !self->_force && !m) [candidates addObject:f];
+            NSArray<GMGameFile *> *files = g.orderedFiles;
+            NSString *fallback = GMFallbackLanguage(files, filter.langs);
+            for (GMGameFile *f in files) {
+                if ([filter wants:f fallback:fallback] && f.resolved && !f.nameOnly && !self->_force && !m) [candidates addObject:f];
             }
         }
         // The oldest thirtieth of the records not refetched anyway
@@ -336,7 +352,9 @@ static BOOL GMMember(NSArray<NSString *> *set, NSString *s)
             if (self->_onlyGames && ![self->_onlyGames containsObject:@(g.gogID)]) continue;
             // A game checked whole: every file, as a marked one
             BOOL m = [marked containsObject:@(g.gogID)] || self->_onlyGames;
-            for (GMGameFile *f in g.orderedFiles) {
+            NSArray<GMGameFile *> *files = g.orderedFiles;
+            NSString *fallback = GMFallbackLanguage(files, filter.langs);
+            for (GMGameFile *f in files) {
                 GMResolveJob *j = [[GMResolveJob alloc] init];
                 j.file = f.objectID;
                 j.url = f.manualURL;
@@ -347,14 +365,14 @@ static BOOL GMMember(NSArray<NSString *> *set, NSString *s)
                 j.previousName = f.recordCurrent ? f.filename : nil;
                 // A marked game's files all, whatever the filter, so its
                 // mark can be cleared
-                if (self->_onlyGames && ![filter wants:f]) {
+                if (self->_onlyGames && ![filter wants:f fallback:fallback]) {
                     // Outside the filter: its name, which the Old view needs
                     j.nameOnly = YES;
                     [jobs addObject:j];
                     nameJobs++;
                     continue;
                 }
-                if (![filter wants:f] && !m) {
+                if (![filter wants:f fallback:fallback] && !m) {
                     // force tries a refused one again: it may have been passing
                     BOOL goneRecorded = f.recordCurrent && f.gone;
                     if (names && !f.resolved && (!goneRecorded || self->_force)) {

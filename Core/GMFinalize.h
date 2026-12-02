@@ -54,6 +54,7 @@ typedef NS_ENUM(NSInteger, GMItemOutcome) {
     GMItemOutAdopted,     // adopt: Galaxy's files taken
     GMItemOutBlocked,
     GMItemOutGalaxy,
+    GMItemOutHeld,        // the network failed on the way: held, then tried again
     GMItemOutFailed,
 };
 

@@ -1,0 +1,417 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<model type="com.apple.IDECoreDataModeler.DataModel" documentVersion="1.0" lastSavedToolsVersion="22758" systemVersion="23F79" minimumToolsVersion="Automatic" sourceLanguage="Objective-C" userDefinedModelVersionIdentifier="2">
+    <!-- The library: what the account owns, as GOG lists it (sync). -->
+    <entity name="Game" representedClassName="GMGame" syncable="YES">
+        <attribute name="id" optional="YES" attributeType="String">
+            <userInfo>
+                <entry key="OData.key" value="YES"/>
+            </userInfo>
+        </attribute>
+        <attribute name="gogID" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="title" attributeType="String" defaultValueString=""/>
+        <attribute name="slug" attributeType="String" defaultValueString=""/>
+        <attribute name="pagePath" optional="YES" attributeType="String"/>
+        <attribute name="imageURL" optional="YES" attributeType="String"/>
+        <attribute name="iconURL" optional="YES" attributeType="String"/>
+        <attribute name="hidden" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="position" attributeType="Integer 32" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="listedAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="markSeenAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="markClearedAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="detailsFetchedAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="detailsError" optional="YES" attributeType="String"/>
+        <attribute name="folderName" optional="YES" attributeType="String"/>
+        <attribute name="folderAliased" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="folderGuessed" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="folderExists" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="complete" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="allNamed" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="wantedCount" attributeType="Integer 32" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="otherFolders" optional="YES" attributeType="String"/>
+        <attribute name="category" attributeType="Integer 16" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="views" attributeType="Integer 16" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="fetchBytes" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="updateSets" attributeType="Integer 32" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="updateBytes" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="newSets" attributeType="Integer 32" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="newBytes" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="oldCount" attributeType="Integer 32" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="unresolvedCount" attributeType="Integer 32" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="yoursAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="gogVersion" optional="YES" attributeType="String"/>
+        <attribute name="gogBuilt" optional="YES" attributeType="String"/>
+        <attribute name="ignored" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <relationship name="products" optional="YES" toMany="YES" deletionRule="Cascade" destinationEntity="Product" inverseName="game" inverseEntity="Product"/>
+        <relationship name="sets" optional="YES" toMany="YES" deletionRule="Cascade" destinationEntity="FileSet" inverseName="game" inverseEntity="FileSet"/>
+        <relationship name="oldFiles" optional="YES" toMany="YES" deletionRule="Cascade" destinationEntity="OldFile" inverseName="game" inverseEntity="OldFile"/>
+        <relationship name="aliases" optional="YES" toMany="YES" deletionRule="Cascade" destinationEntity="Alias" inverseName="game" inverseEntity="Alias"/>
+        <uniquenessConstraints>
+            <uniquenessConstraint>
+                <constraint value="gogID"/>
+            </uniquenessConstraint>
+        </uniquenessConstraints>
+        <userInfo>
+            <entry key="OData.entitySet" value="Games"/>
+        </userInfo>
+    </entity>
+    <!-- The game itself (first) or one of its DLCs: their files all go in the game's folder. -->
+    <entity name="Product" representedClassName="GMProduct" syncable="YES">
+        <attribute name="id" optional="YES" attributeType="String">
+            <userInfo>
+                <entry key="OData.key" value="YES"/>
+            </userInfo>
+        </attribute>
+        <attribute name="title" attributeType="String" defaultValueString=""/>
+        <attribute name="slug" optional="YES" attributeType="String"/>
+        <attribute name="isDLC" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="position" attributeType="Integer 32" defaultValueString="0" usesScalarValueType="YES"/>
+        <relationship name="game" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="Game" inverseName="products" inverseEntity="Game"/>
+        <relationship name="files" optional="YES" toMany="YES" deletionRule="Cascade" destinationEntity="GameFile" inverseName="product" inverseEntity="GameFile"/>
+        <userInfo>
+            <entry key="OData.entitySet" value="Products"/>
+        </userInfo>
+    </entity>
+    <!-- One downloadable file: an installer part, a patch or an extra. -->
+    <entity name="GameFile" representedClassName="GMGameFile" syncable="YES">
+        <attribute name="id" optional="YES" attributeType="String">
+            <userInfo>
+                <entry key="OData.key" value="YES"/>
+            </userInfo>
+        </attribute>
+        <attribute name="manualURL" attributeType="String" defaultValueString=""/>
+        <attribute name="name" attributeType="String" defaultValueString=""/>
+        <attribute name="os" attributeType="String" defaultValueString=""/>
+        <attribute name="language" attributeType="String" defaultValueString=""/>
+        <attribute name="version" optional="YES" attributeType="String"/>
+        <attribute name="statedSize" optional="YES" attributeType="String"/>
+        <attribute name="extraType" optional="YES" attributeType="String"/>
+        <attribute name="kind" attributeType="Integer 16" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="position" attributeType="Integer 32" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="part" attributeType="Integer 32" defaultValueString="0" usesScalarValueType="YES"/>
+        <!-- What resolving it at the CDN found, trusted while GOG lists the same version and stated size. -->
+        <attribute name="resolvedAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="resolvedVersion" optional="YES" attributeType="String"/>
+        <attribute name="resolvedSize" optional="YES" attributeType="String"/>
+        <attribute name="filename" optional="YES" attributeType="String"/>
+        <attribute name="bytes" attributeType="Integer 64" defaultValueString="-1" usesScalarValueType="YES"/>
+        <attribute name="md5" optional="YES" attributeType="String"/>
+        <attribute name="chunkCount" attributeType="Integer 32" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="nameOnly" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="gone" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="resolveError" optional="YES" attributeType="String"/>
+        <attribute name="built" optional="YES" attributeType="String"/>
+        <!-- What the folder holds of it (scan). -->
+        <attribute name="localStatus" attributeType="Integer 16" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="localSize" attributeType="Integer 64" defaultValueString="-1" usesScalarValueType="YES"/>
+        <attribute name="localModified" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="localFolder" optional="YES" attributeType="String"/>
+        <attribute name="localSparse" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="localElsewhere" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="localListedElsewhere" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="partialIsDownload" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="partialHasState" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="partialValid" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="partialStarted" attributeType="Integer 32" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="partialVolume" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="partialIndex" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="partialChunks" attributeType="Integer 32" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="partialDone" attributeType="Integer 32" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="verifiedMD5" optional="YES" attributeType="String"/>
+        <attribute name="verifiedAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <!-- What it is to the user, under the settings' filter (GMView). -->
+        <attribute name="verifiedSize" attributeType="Integer 64" defaultValueString="-1" usesScalarValueType="YES"/>
+        <attribute name="verifiedModified" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="wanted" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="category" attributeType="Integer 16" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="ignored" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <relationship name="product" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="Product" inverseName="files" inverseEntity="Product"/>
+        <relationship name="set" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="FileSet" inverseName="members" inverseEntity="FileSet"/>
+        <relationship name="downloads" optional="YES" toMany="YES" deletionRule="Nullify" destinationEntity="Download" inverseName="file" inverseEntity="Download"/>
+        <userInfo>
+            <entry key="OData.entitySet" value="GameFiles"/>
+        </userInfo>
+    </entity>
+    <!-- Files that go together: an installer with its parts, a multi-part patch or extra, or one file. -->
+    <entity name="FileSet" representedClassName="GMFileSet" syncable="YES">
+        <attribute name="id" optional="YES" attributeType="String">
+            <userInfo>
+                <entry key="OData.key" value="YES"/>
+            </userInfo>
+        </attribute>
+        <attribute name="key" attributeType="String" defaultValueString=""/>
+        <attribute name="kind" attributeType="Integer 16" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="os" attributeType="String" defaultValueString=""/>
+        <attribute name="note" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="position" attributeType="Integer 32" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="category" attributeType="Integer 16" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="ignored" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <relationship name="game" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="Game" inverseName="sets" inverseEntity="Game"/>
+        <relationship name="members" optional="YES" toMany="YES" deletionRule="Nullify" destinationEntity="GameFile" inverseName="set" inverseEntity="GameFile"/>
+        <userInfo>
+            <entry key="OData.entitySet" value="FileSets"/>
+        </userInfo>
+    </entity>
+    <!-- A checksum XML GOG served, kept by its file's MD5, never replaced. -->
+    <entity name="Checksum" representedClassName="GMChecksumRecord" syncable="YES">
+        <attribute name="id" optional="YES" attributeType="String">
+            <userInfo>
+                <entry key="OData.key" value="YES"/>
+            </userInfo>
+        </attribute>
+        <attribute name="md5" attributeType="String" defaultValueString=""/>
+        <attribute name="xml" attributeType="String" defaultValueString=""/>
+        <uniquenessConstraints>
+            <uniquenessConstraint>
+                <constraint value="md5"/>
+            </uniquenessConstraint>
+        </uniquenessConstraints>
+        <userInfo>
+            <entry key="OData.entitySet" value="Checksums"/>
+        </userInfo>
+    </entity>
+    <!-- A product id the account owns, from user/data/games: known once its games' details were refetched. -->
+    <entity name="OwnedProduct" representedClassName="GMOwnedProduct" syncable="YES">
+        <attribute name="id" optional="YES" attributeType="String">
+            <userInfo>
+                <entry key="OData.key" value="YES"/>
+            </userInfo>
+        </attribute>
+        <attribute name="gogID" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="known" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <uniquenessConstraints>
+            <uniquenessConstraint>
+                <constraint value="gogID"/>
+            </uniquenessConstraint>
+        </uniquenessConstraints>
+        <userInfo>
+            <entry key="OData.entitySet" value="OwnedProducts"/>
+        </userInfo>
+    </entity>
+    <!-- The installers folder and what may change in it. -->
+    <entity name="Library" representedClassName="GMLibraryFolder" syncable="YES">
+        <attribute name="id" optional="YES" attributeType="String">
+            <userInfo>
+                <entry key="OData.key" value="YES"/>
+            </userInfo>
+        </attribute>
+        <attribute name="root" attributeType="String" defaultValueString=""/>
+        <attribute name="writable" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="rootVolume" attributeType="Integer 64" defaultValueString="-1" usesScalarValueType="YES"/>
+        <attribute name="rootIndex" attributeType="Integer 64" defaultValueString="-1" usesScalarValueType="YES"/>
+        <attribute name="limited" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="allow" optional="YES" attributeType="String"/>
+        <attribute name="listed" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="scannedAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="countUpdates" attributeType="Integer 32" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="countMissing" attributeType="Integer 32" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="countDownloaded" attributeType="Integer 32" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="countAll" attributeType="Integer 32" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="countOld" attributeType="Integer 32" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="named" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <relationship name="aliases" optional="YES" toMany="YES" deletionRule="Cascade" destinationEntity="Alias" inverseName="library" inverseEntity="Alias"/>
+        <relationship name="strays" optional="YES" toMany="YES" deletionRule="Cascade" destinationEntity="StrayFolder" inverseName="library" inverseEntity="StrayFolder"/>
+        <userInfo>
+            <entry key="OData.entitySet" value="Libraries"/>
+        </userInfo>
+    </entity>
+    <!-- A folder confirmed as a game's, though not named after its slug. -->
+    <entity name="Alias" representedClassName="GMAlias" syncable="YES">
+        <attribute name="id" optional="YES" attributeType="String">
+            <userInfo>
+                <entry key="OData.key" value="YES"/>
+            </userInfo>
+        </attribute>
+        <attribute name="folder" attributeType="String" defaultValueString=""/>
+        <relationship name="game" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="Game" inverseName="aliases" inverseEntity="Game"/>
+        <relationship name="library" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="Library" inverseName="aliases" inverseEntity="Library"/>
+        <userInfo>
+            <entry key="OData.entitySet" value="Aliases"/>
+        </userInfo>
+    </entity>
+    <!-- A folder matching no game, and the game its files suggest. -->
+    <entity name="StrayFolder" representedClassName="GMStrayFolder" syncable="YES">
+        <attribute name="id" optional="YES" attributeType="String">
+            <userInfo>
+                <entry key="OData.key" value="YES"/>
+            </userInfo>
+        </attribute>
+        <attribute name="name" attributeType="String" defaultValueString=""/>
+        <attribute name="guessedGameID" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+        <relationship name="library" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="Library" inverseName="strays" inverseEntity="Library"/>
+        <userInfo>
+            <entry key="OData.entitySet" value="StrayFolders"/>
+        </userInfo>
+    </entity>
+    <!-- An installer-looking file GOG no longer lists, or one archived in old/<date>/. -->
+    <entity name="OldFile" representedClassName="GMOldFile" syncable="YES">
+        <attribute name="id" optional="YES" attributeType="String">
+            <userInfo>
+                <entry key="OData.key" value="YES"/>
+            </userInfo>
+        </attribute>
+        <attribute name="name" attributeType="String" defaultValueString=""/>
+        <attribute name="folder" optional="YES" attributeType="String"/>
+        <attribute name="sub" optional="YES" attributeType="String"/>
+        <attribute name="size" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="modified" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="sparse" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="place" attributeType="Integer 16" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="listerID" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="sameSize" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="sizeKnown" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="verdict" attributeType="Integer 16" defaultValueString="0" usesScalarValueType="YES"/>
+        <relationship name="game" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="Game" inverseName="oldFiles" inverseEntity="Game"/>
+        <userInfo>
+            <entry key="OData.entitySet" value="OldFiles"/>
+        </userInfo>
+    </entity>
+    <!-- What the views show, and how the server works: one of it. -->
+    <entity name="Settings" representedClassName="GMSettings" syncable="YES">
+        <attribute name="id" optional="YES" attributeType="String">
+            <userInfo>
+                <entry key="OData.key" value="YES"/>
+            </userInfo>
+        </attribute>
+        <attribute name="osWindows" attributeType="Boolean" defaultValueString="YES" usesScalarValueType="YES"/>
+        <attribute name="osMac" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="osLinux" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="languages" attributeType="String" defaultValueString="English"/>
+        <attribute name="installers" attributeType="Boolean" defaultValueString="YES" usesScalarValueType="YES"/>
+        <attribute name="dlc" attributeType="Boolean" defaultValueString="YES" usesScalarValueType="YES"/>
+        <attribute name="patches" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="extras" attributeType="Boolean" defaultValueString="YES" usesScalarValueType="YES"/>
+        <attribute name="mp3" attributeType="Boolean" defaultValueString="YES" usesScalarValueType="YES"/>
+        <attribute name="flac" attributeType="Boolean" defaultValueString="YES" usesScalarValueType="YES"/>
+        <attribute name="wav" attributeType="Boolean" defaultValueString="YES" usesScalarValueType="YES"/>
+        <attribute name="ogg" attributeType="Boolean" defaultValueString="YES" usesScalarValueType="YES"/>
+        <attribute name="showHidden" attributeType="Boolean" defaultValueString="YES" usesScalarValueType="YES"/>
+        <attribute name="showIgnored" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="parallel" attributeType="Integer 16" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="nameEveryFile" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="syncEvery" attributeType="Integer 32" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="nextItemID" attributeType="Integer 64" defaultValueString="1" usesScalarValueType="YES"/>
+        <attribute name="iconsFetchedAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="lastSyncAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="downloadAfterSync" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <userInfo>
+            <entry key="OData.entitySet" value="SettingsSet"/>
+        </userInfo>
+    </entity>
+    <!-- Who the server is signed in to GOG as: the token itself stays in the server's data folder, never here. -->
+    <entity name="Account" representedClassName="GMAccount" syncable="YES">
+        <attribute name="id" optional="YES" attributeType="String">
+            <userInfo>
+                <entry key="OData.key" value="YES"/>
+            </userInfo>
+        </attribute>
+        <attribute name="userID" optional="YES" attributeType="String"/>
+        <attribute name="signedIn" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="expiresAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="problem" optional="YES" attributeType="String"/>
+        <userInfo>
+            <entry key="OData.entitySet" value="Accounts"/>
+        </userInfo>
+    </entity>
+    <!-- A user's mark: "g:<game id>", "<game id>:<set key>" or "<game id>:<folded filename>". -->
+    <entity name="Ignore" representedClassName="GMIgnore" syncable="YES">
+        <attribute name="id" optional="YES" attributeType="String">
+            <userInfo>
+                <entry key="OData.key" value="YES"/>
+            </userInfo>
+        </attribute>
+        <attribute name="key" attributeType="String" defaultValueString=""/>
+        <uniquenessConstraints>
+            <uniquenessConstraint>
+                <constraint value="key"/>
+            </uniquenessConstraint>
+        </uniquenessConstraints>
+        <userInfo>
+            <entry key="OData.entitySet" value="Ignores"/>
+        </userInfo>
+    </entity>
+    <!-- An installer set (or one file) of one game in the download queue: its members are its files. -->
+    <entity name="QueueItem" representedClassName="GMQueueItem" syncable="YES">
+        <attribute name="id" optional="YES" attributeType="String">
+            <userInfo>
+                <entry key="OData.key" value="YES"/>
+            </userInfo>
+        </attribute>
+        <attribute name="itemID" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="state" attributeType="Integer 16" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="why" optional="YES" attributeType="String"/>
+        <attribute name="gameID" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="title" attributeType="String" defaultValueString=""/>
+        <attribute name="folder" attributeType="String" defaultValueString=""/>
+        <attribute name="slug" attributeType="String" defaultValueString=""/>
+        <attribute name="setKey" attributeType="String" defaultValueString=""/>
+        <attribute name="heldUntil" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="addedAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="paused" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="planned" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="plan" optional="YES" attributeType="String"/>
+        <attribute name="removing" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <!-- The items fetching files this one left to them (the same file at the same name, fetched once): their ids, comma-separated. -->
+        <attribute name="shares" optional="YES" attributeType="String"/>
+        <attribute name="reconcile" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="swept" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="unheld" attributeType="Integer 16" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="bytesDone" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="bytesTotal" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="rate" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+        <relationship name="members" optional="YES" toMany="YES" deletionRule="Cascade" destinationEntity="Download" inverseName="item" inverseEntity="Download"/>
+        <uniquenessConstraints>
+            <uniquenessConstraint>
+                <constraint value="itemID"/>
+            </uniquenessConstraint>
+        </uniquenessConstraints>
+        <userInfo>
+            <entry key="OData.entitySet" value="QueueItems"/>
+        </userInfo>
+    </entity>
+    <!-- A file of a queue item, and its durable record (GMRecord, JSON). -->
+    <entity name="Download" representedClassName="GMDownload" syncable="YES">
+        <attribute name="id" optional="YES" attributeType="String">
+            <userInfo>
+                <entry key="OData.key" value="YES"/>
+            </userInfo>
+        </attribute>
+        <attribute name="member" attributeType="Integer 32" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="state" attributeType="Integer 16" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="filename" attributeType="String" defaultValueString=""/>
+        <attribute name="check" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="adopt" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="changed" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="discard" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="netFailed" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="note" optional="YES" attributeType="String"/>
+        <attribute name="record" attributeType="String" defaultValueString="{}"/>
+        <attribute name="kept" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="bytesDone" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="bytesTotal" attributeType="Integer 64" defaultValueString="-1" usesScalarValueType="YES"/>
+        <attribute name="rate" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+        <relationship name="item" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="QueueItem" inverseName="members" inverseEntity="QueueItem"/>
+        <relationship name="file" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="GameFile" inverseName="downloads" inverseEntity="GameFile"/>
+        <userInfo>
+            <entry key="OData.entitySet" value="Downloads"/>
+        </userInfo>
+    </entity>
+    <!-- A sync, scan, verify or download run, and what it said. -->
+    <entity name="Activity" representedClassName="GMActivity" syncable="YES">
+        <attribute name="id" optional="YES" attributeType="String">
+            <userInfo>
+                <entry key="OData.key" value="YES"/>
+            </userInfo>
+        </attribute>
+        <attribute name="kind" attributeType="String" defaultValueString=""/>
+        <attribute name="state" attributeType="Integer 16" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="stage" optional="YES" attributeType="String"/>
+        <attribute name="done" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="total" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="report" attributeType="String" defaultValueString=""/>
+        <attribute name="startedAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="finishedAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <userInfo>
+            <entry key="OData.entitySet" value="Activities"/>
+        </userInfo>
+    </entity>
+</model>

@@ -20,7 +20,9 @@ Objective-C, split in two:
   Docker on a home server, beside a NAS, or on your own computer. It signs
   in to GOG, syncs your library, scans the folder and downloads.
 - **The app** (macOS, Linux, Windows) connects to the server over your
-  network. It shows your library and tells the server what to do.
+  network. It shows your library and tells the server what to do. The
+  one thing it fetches itself is each game's icon, from GOG's image
+  servers, kept in your caches folder.
 
 There is a command line (`gogmanager`) too, which needs no server.
 

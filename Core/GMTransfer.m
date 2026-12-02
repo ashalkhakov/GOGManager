@@ -279,6 +279,20 @@ static BOOL GMFlushFile(NSFileHandle *h)
     return YES;
 }
 
+/* A .state written whole and cut to its length, then flushed: one that
+   Galaxy wrote may be longer than ours (records of more than a byte), and
+   a .state with bytes past its records doesn't decode. */
+static BOOL GMWriteState(NSFileHandle *h, NSData *state)
+{
+    if (!GMWriteAt(h, state, 0)) return NO;
+    @try {
+        [h truncateFileAtOffset:state.length];
+    } @catch (NSException *e) {
+        return NO;
+    }
+    return GMFlushFile(h);
+}
+
 @implementation GMTransfer {
     GMGOG *_gog;
     GMSafeFS *_fs;
@@ -384,7 +398,7 @@ static BOOL GMFlushFile(NSFileHandle *h)
     if (!_fd || !_sfd) return YES;
     if (!GMFlushFile(_fd)) return NO;
     if (!_hasXML && ![self saveRecord]) return NO;  // recorded MD5s before the .state
-    BOOL ok = GMWriteAt(_sfd, GMStateEncode(_state), 0) && GMFlushFile(_sfd);
+    BOOL ok = GMWriteState(_sfd, GMStateEncode(_state));
     _flushed = GMNow();
     return ok;
 }
@@ -666,7 +680,7 @@ static BOOL GMFlushFile(NSFileHandle *h)
         return NO;
     }
     memset(_state.mutableBytes, GMChunkTodo, _state.length);
-    BOOL ok = GMWriteAt(s, GMStateEncode(_state), 0) && GMFlushFile(s);
+    BOOL ok = GMWriteState(s, GMStateEncode(_state));
     _record.statefile = sid;
     [s closeFile];
     if (!ok || ![self saveRecord]) {
@@ -1185,7 +1199,7 @@ static BOOL GMFlushFile(NSFileHandle *h)
         if (!_sfd) return [self end:GMOutFailed error:@"could not open the .state"];
         [self readState];
         for (NSUInteger i = bad.firstIndex; i != NSNotFound; i = [bad indexGreaterThanIndex:i]) [self states][i] = GMChunkTodo;
-        BOOL ok = GMWriteAt(_sfd, GMStateEncode(_state), 0) && GMFlushFile(_sfd);
+        BOOL ok = GMWriteState(_sfd, GMStateEncode(_state));
         [_sfd closeFile];
         _sfd = nil;
         _record.rounds++;

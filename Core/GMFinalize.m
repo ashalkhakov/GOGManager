@@ -453,14 +453,16 @@ typedef NS_ENUM(NSInteger, GMRun) { GMRunOK, GMRunBlocked, GMRunFailed };
 }
 
 /* GOG still offers each member as recorded? Changed ones are marked;
-   NO if it couldn't be asked. */
-- (BOOL)recheck:(GMJobItem *)it changed:(NSInteger *)changed
+   NO if it couldn't be asked, *net set when that was the network's (or
+   GOG's asking to wait): the item is held and tried again, not failed. */
+- (BOOL)recheck:(GMJobItem *)it changed:(NSInteger *)changed net:(BOOL *)net
 {
     for (GMJobMember *m in it.members) {
         if (m.state != GMMemberStaged && m.state != GMMemberKeep) continue;
         GMCDN *c = [_gog cdn:m.record.url filename:m.record.file cancel:_cancel];
         if (!c.ok) {
             _error = c.error;
+            *net = c.fail == GMFailRetry || c.fail == GMFailHold || c.fail == GMFailStop;
             return NO;
         }
         NSString *md5 = m.state == GMMemberStaged ? m.record.gotMD5 : m.record.md5;
@@ -495,7 +497,8 @@ typedef NS_ENUM(NSInteger, GMRun) { GMRunOK, GMRunBlocked, GMRunFailed };
     }
     if (!plan) {
         NSInteger changed = 0;
-        if (![self recheck:it changed:&changed]) return GMItemOutFailed;
+        BOOL net = NO;
+        if (![self recheck:it changed:&changed net:&net]) return net ? GMItemOutHeld : GMItemOutFailed;
         if (changed) {
             _error = @"GOG changed files of this set since they were fetched";
             return GMItemOutRecheck;
@@ -578,7 +581,15 @@ typedef NS_ENUM(NSInteger, GMRun) { GMRunOK, GMRunBlocked, GMRunFailed };
             // before it was staged, so only its MD5 is missing
             GMChecksum *xml = _checksumOf ? _checksumOf(r.md5) : nil;
             GMHashed *h = [self hashFile:[self abs:staged] checksum:xml.valid ? xml : nil stopAtFirstBad:NO];
-            if (h.ok && !h.bad && (!r.md5.length || GMEqualFold(h.md5, r.md5))) {
+            if (!h.ok) {
+                // Not hashed to the end (held by another program, a read
+                // error, a stop): nothing of this member changes, and the
+                // reconcile runs again later, else the file would be
+                // forgotten, fetched again, and its own staged copy block it
+                _error = [NSString stringWithFormat:@"%@: %@", r.file, h.error ?: @"could not be read"];
+                return GMItemOutHeld;
+            }
+            if (!h.bad && (!r.md5.length || GMEqualFold(h.md5, r.md5))) {
                 r.staged = r.part;
                 r.gotMD5 = h.md5;
                 hasStaged = YES;

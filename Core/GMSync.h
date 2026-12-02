@@ -34,10 +34,12 @@ NS_ASSUME_NONNULL_BEGIN
 // What a sync takes: by OS and language, extras or not.
 @interface GMFilter : NSObject
 @property (nonatomic, copy) NSArray<NSString *> *oses;   // empty: all
+@property (nonatomic) BOOL noOSes;                       // none checked: no installers
 @property (nonatomic, copy) NSArray<NSString *> *langs;  // GOG's names; empty: all
 @property (nonatomic) BOOL noExtras;
 + (instancetype)filterOfSettings:(nullable GMSettings *)settings;
-- (BOOL)wants:(GMGameFile *)file;
+// fallback: the file's game's GMFallbackLanguage under this filter
+- (BOOL)wants:(GMGameFile *)file fallback:(nullable NSString *)fallback;
 @end
 
 @interface GMSync : NSObject

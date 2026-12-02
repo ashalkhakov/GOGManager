@@ -31,8 +31,9 @@ enum : int64_t {
     t.refresh = refresh;
     t.userID = [user isKindOfClass:[NSString class]] ? user : [user isKindOfClass:[NSNumber class]] ? [user stringValue] : @"";
     id abs = d[@"gogmanager_expires"] ?: d[@"magog_expires"], rel = d[@"expires_in"];
-    t.expires = [abs isKindOfClass:[NSNumber class]] && [abs longLongValue] ? [abs longLongValue]
-                                                                             : now + ([rel isKindOfClass:[NSNumber class]] ? [rel longLongValue] : 0) * 1000;
+    // expires_in bounded (0 to a year) before it is multiplied
+    int64_t in = [rel isKindOfClass:[NSNumber class]] ? MIN(MAX([rel longLongValue], 0), 365 * GMDay / 1000) : 0;
+    t.expires = [abs isKindOfClass:[NSNumber class]] && [abs longLongValue] ? [abs longLongValue] : now + in * 1000;
     return t;
 }
 

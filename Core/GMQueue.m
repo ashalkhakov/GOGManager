@@ -48,6 +48,59 @@ typedef NS_ENUM(NSInteger, GMJobKind) {
 @implementation GMRunning
 @end
 
+/* The queue indexed once for a batch of sets being added (it grows as
+   they are): the items of each game's set, and the unfinished items of
+   each folder, case-folded, each in item order. Looking through the whole
+   queue for every set made a large batch quadratic. */
+@interface GMQueueIndex : NSObject
+- (instancetype)initWithItems:(NSArray<GMQueueItem *> *)items;
+- (NSArray<GMQueueItem *> *)itemsOfGame:(int64_t)gameID set:(NSString *)key;
+- (NSArray<GMQueueItem *> *)unfinishedIn:(NSString *)folder;
+- (void)add:(GMQueueItem *)it;
+@end
+
+@implementation GMQueueIndex {
+    NSMutableDictionary<NSString *, NSMutableArray<GMQueueItem *> *> *_bySet, *_byFolder;
+}
+
+- (instancetype)initWithItems:(NSArray<GMQueueItem *> *)items
+{
+    if ((self = [super init])) {
+        _bySet = [NSMutableDictionary dictionary];
+        _byFolder = [NSMutableDictionary dictionary];
+        for (GMQueueItem *it in items) [self add:it];
+    }
+    return self;
+}
+
+static NSString *GMSetIndexKey(int64_t gameID, NSString *key)
+{
+    return [NSString stringWithFormat:@"%lld|%@", (long long)gameID, key ?: @""];
+}
+
+- (NSArray<GMQueueItem *> *)itemsOfGame:(int64_t)gameID set:(NSString *)key
+{
+    return _bySet[GMSetIndexKey(gameID, key)] ?: @[];
+}
+
+- (NSArray<GMQueueItem *> *)unfinishedIn:(NSString *)folder
+{
+    return _byFolder[GMFold(folder ?: @"")] ?: @[];
+}
+
+- (void)add:(GMQueueItem *)it
+{
+    NSString *k = GMSetIndexKey(it.gameID, it.setKey);
+    if (!_bySet[k]) _bySet[k] = [NSMutableArray array];
+    [_bySet[k] addObject:it];
+    if (it.state == GMItemDone) return;
+    NSString *f = GMFold(it.folder ?: @"");
+    if (!_byFolder[f]) _byFolder[f] = [NSMutableArray array];
+    [_byFolder[f] addObject:it];
+}
+
+@end
+
 @implementation GMQueue {
     GMStore *_store;
     GMGOG *_gog;
@@ -103,6 +156,22 @@ typedef NS_ENUM(NSInteger, GMJobKind) {
     NSFetchRequest *r = [NSFetchRequest fetchRequestWithEntityName:@"QueueItem"];
     r.sortDescriptors = @[ [NSSortDescriptor sortDescriptorWithKey:@"itemID" ascending:YES] ];
     return [_ctx executeFetchRequest:r error:NULL] ?: @[];
+}
+
+/* QueueItem.shares: item ids, comma-separated. */
+static NSString *GMJoinShares(NSArray<NSNumber *> *ids)
+{
+    return ids.count ? [ids componentsJoinedByString:@","] : nil;
+}
+
+static NSSet<NSNumber *> *GMSplitShares(NSString *shares)
+{
+    NSMutableSet *ids = [NSMutableSet set];
+    for (NSString *s in [shares ?: @"" componentsSeparatedByString:@","]) {
+        long long n = s.longLongValue;
+        if (n > 0) [ids addObject:@(n)];
+    }
+    return ids;
 }
 
 static NSArray<GMDownload *> *GMMembers(GMQueueItem *it)
@@ -290,10 +359,16 @@ static NSArray<GMDownload *> *GMMembers(GMQueueItem *it)
             @synchronized(self->_progress) {
                 [self->_progress removeObjectForKey:target];
             }
+            __block BOOL working = self->_jobs.count > 0;
             [self store:^{
                 apply();
                 [self->_ctx save:NULL];
+                for (GMQueueItem *it in working ? @[] : [self items]) {
+                    GMItemState s = it.state;
+                    working |= !it.paused && (s == GMItemQueued || s == GMItemChecking || s == GMItemActive || s == GMItemStaged || s == GMItemFinalizing);
+                }
             }];
+            self->_working = working && !self->_paused;
             if (self.changed) self.changed(kind == GMJobFinalize);
             [self pump];
         });
@@ -433,9 +508,16 @@ static NSArray<GMDownload *> *GMMembers(GMQueueItem *it)
         m.kept = 0;
         m.discard = YES;
         m.note = @"GOG changed this file: fetching the new one";
+        _netFails = 0;  // GOG answered: the network is there
         break;
-    case GMOutGone: [self fail:m why:t.error]; break;
-    case GMOutHeld: [self hold:it until:t.record.heldUntil why:t.error]; break;
+    case GMOutGone:
+        [self fail:m why:t.error];
+        _netFails = 0;
+        break;
+    case GMOutHeld:
+        [self hold:it until:t.record.heldUntil why:t.error];
+        _netFails = 0;
+        break;
     case GMOutBlocked: [self block:it why:t.error]; break;
     case GMOutGalaxy: [self hold:it until:GMNow() + GMGalaxyPoll why:t.error]; break;
     case GMOutPresent: it.reconcile = YES; break;
@@ -584,8 +666,10 @@ static NSArray<GMDownload *> *GMMembers(GMQueueItem *it)
             } else if (kind == GMJobFinalize) {
                 [self finalized:item job:j outcome:out finalize:f];
             } else {
-                if (out == GMItemOutGalaxy) {
-                    [self hold:item until:GMNow() + GMGalaxyPoll why:f.error];
+                // Stopped, or held: the reconcile runs again (its flag stays)
+                if (stopped) return;
+                if (out == GMItemOutGalaxy || out == GMItemOutHeld) {
+                    [self hold:item until:GMNow() + (out == GMItemOutGalaxy ? GMGalaxyPoll : GMNetProbe) why:f.error];
                     return;
                 }
                 item.reconcile = NO;
@@ -606,9 +690,14 @@ static NSArray<GMDownload *> *GMMembers(GMQueueItem *it)
     it.plan = j.plan;
     switch (out) {
     case GMItemOutGalaxy: [self hold:it until:GMNow() + GMGalaxyPoll why:f.error]; break;
+    case GMItemOutHeld: [self hold:it until:GMNow() + GMNetProbe why:f.error]; break;
     case GMItemOutDone: {
-        it.state = GMItemDone;
-        it.why = nil;
+        // Blocked while placing (an item it left files to was removed):
+        // placed, and still blocked, so it is added again
+        if (it.state != GMItemBlocked) {
+            it.state = GMItemDone;
+            it.why = nil;
+        }
         [self take:j into:it only:nil];
         // What came is verified: its MD5 recorded for the view
         for (NSDictionary *v in f.verified) {
@@ -858,13 +947,15 @@ static NSArray<GMDownload *> *GMMembers(GMQueueItem *it)
         [self store:^{
             GMSafeFS *fs = [self fs];
             int64_t next = 1;
-            for (GMQueueItem *it in [self items]) next = MAX(next, it.itemID + 1);
+            NSArray<GMQueueItem *> *items = [self items];
+            for (GMQueueItem *it in items) next = MAX(next, it.itemID + 1);
+            GMQueueIndex *index = [[GMQueueIndex alloc] initWithItems:items];
             GMSettings *settings = GMSettingsIn(self->_ctx);
             next = MAX(next, settings.nextItemID);
             for (NSManagedObjectID *sid in sets) {
                 GMFileSet *set = (GMFileSet *)[self->_ctx existingObjectWithID:sid error:NULL];
                 if (!set) continue;
-                [self addSet:set anyFile:anyFile adopt:adopt fs:fs next:&next sum:sum];
+                [self addSet:set anyFile:anyFile adopt:adopt fs:fs index:index next:&next sum:sum];
             }
             settings.nextItemID = next;
             [self->_ctx save:NULL];
@@ -889,7 +980,7 @@ static NSArray<GMDownload *> *GMMembers(GMQueueItem *it)
     }
 }
 
-- (void)addSet:(GMFileSet *)set anyFile:(BOOL)anyFile adopt:(BOOL)adopt fs:(GMSafeFS *)fs next:(int64_t *)next sum:(GMAddSum *)sum
+- (void)addSet:(GMFileSet *)set anyFile:(BOOL)anyFile adopt:(BOOL)adopt fs:(GMSafeFS *)fs index:(GMQueueIndex *)index next:(int64_t *)next sum:(GMAddSum *)sum
 {
     GMGame *g = set.game;
     NSArray<GMGameFile *> *members = set.orderedMembers;
@@ -936,17 +1027,22 @@ static NSArray<GMDownload *> *GMMembers(GMQueueItem *it)
         return;
     }
     // The same set already queued
-    for (GMQueueItem *it in [self items]) {
-        if (it.gameID != g.gogID || ![it.setKey isEqual:set.key]) continue;
+    for (GMQueueItem *it in [index itemsOfGame:g.gogID set:set.key]) {
         if (it.state == GMItemDone) {
-            // Placed exactly these files already: the view is older than that
-            BOOL same = YES;
+            // Placed exactly these files already, and they are still there:
+            // the view is older than that. Once they are recycled or changed
+            // (or this is another folder) the set may be queued again.
+            NSString *root = fs.root ?: [self folder].root;
+            BOOL same = root.length > 0;
             for (NSDictionary *p in plan) {
                 GMGameFile *f = p[@"file"];
                 BOOL found = NO;
                 for (GMDownload *d in it.members) {
                     GMRecord *r = [GMRecord recordWithJSON:d.record];
-                    found |= GMEqualFold(r.file, f.filename) && r.bytes == f.bytes && GMEqualFold(r.md5 ?: @"", f.md5 ?: @"");
+                    if (!GMEqualFold(r.file, f.filename) || r.bytes != f.bytes || !GMEqualFold(r.md5 ?: @"", f.md5 ?: @"")) continue;
+                    GMEntry *e = GMStat([[root stringByAppendingPathComponent:it.folder] stringByAppendingPathComponent:r.file]);
+                    found = e && !e.isDirectory && !e.isLink && e.size == r.bytes;
+                    break;
                 }
                 same &= found;
             }
@@ -969,18 +1065,23 @@ static NSArray<GMDownload *> *GMMembers(GMQueueItem *it)
     }
     // The same name queued in this folder by another item: the same file
     // is fetched once, and another at that name blocks
+    // (one being removed blocks too: its copy goes, under the same name).
+    // The items left files are recorded, so removing one blocks this.
     NSString *blocked = nil;
     NSMutableArray *keep = [NSMutableArray array];
+    NSMutableOrderedSet<NSNumber *> *shares = [NSMutableOrderedSet orderedSet];
     for (NSDictionary *p in plan) {
         GMGameFile *f = p[@"file"];
         BOOL dup = NO;
-        for (GMQueueItem *o in [self items]) {
-            if (o.state == GMItemDone || !GMEqualFold(o.folder, folder)) continue;
+        for (GMQueueItem *o in [index unfinishedIn:folder]) {
             for (GMDownload *d in o.members) {
                 GMRecord *r = [GMRecord recordWithJSON:d.record];
                 if (!GMEqualFold(r.file, f.filename)) continue;
-                if (r.bytes == f.bytes && GMEqualFold(r.md5 ?: @"", f.md5 ?: @"")) {
+                if (o.removing) {
+                    blocked = [f.filename stringByAppendingString:@" is being removed from the queue: add this again after"];
+                } else if (r.bytes == f.bytes && GMEqualFold(r.md5 ?: @"", f.md5 ?: @"")) {
                     dup = YES;
+                    [shares addObject:@(o.itemID)];
                 } else {
                     blocked = [f.filename stringByAppendingString:@" is queued at another size or checksum"];
                 }
@@ -1003,6 +1104,7 @@ static NSArray<GMDownload *> *GMMembers(GMQueueItem *it)
     it.slug = g.slug;
     it.setKey = set.key;
     it.addedAt = [NSDate date];
+    it.shares = GMJoinShares(shares.array);
     NSInteger checks = 0;
     int32_t k = 0;
     for (NSDictionary *p in keep) {
@@ -1039,6 +1141,7 @@ static NSArray<GMDownload *> *GMMembers(GMQueueItem *it)
         it.state = checks ? GMItemChecking : GMItemQueued;
     }
     sum.items++;
+    [index add:it];
     if (!g.folderExists) [fs allowNewFolder:folder];
 }
 
@@ -1062,6 +1165,7 @@ static NSArray<GMDownload *> *GMMembers(GMQueueItem *it)
 {
     dispatch_sync(_q, ^{
         self->_paused = on;
+        if (!on) self->_netFails = 0;  // resumed: tried at once, not after the network hold's probe
         if (on) {
             [self store:^{
                 for (GMQueueItem *it in [self items]) {
@@ -1108,12 +1212,25 @@ static NSArray<GMDownload *> *GMMembers(GMQueueItem *it)
             } else {
                 it.removing = YES;
                 [self stopJobsOf:it];
+                [self blockSharersOf:it];
             }
             [self->_ctx save:NULL];
         }];
         [self pump];
     });
     return why;
+}
+
+/* Items that left files to it would otherwise finish without them:
+   blocked, saying so (a placing that began finishes, and stays blocked). */
+- (void)blockSharersOf:(GMQueueItem *)gone
+{
+    for (GMQueueItem *o in [self items]) {
+        if (o == gone || o.removing || o.state == GMItemDone || ![GMSplitShares(o.shares) containsObject:@(gone.itemID)]) continue;
+        if (!_jobs[o.objectID] || _jobs[o.objectID].kind != GMJobFinalize) [self stopJobsOf:o];
+        [self block:o why:[NSString stringWithFormat:@"item %lld was fetching some of its files and was removed: remove this and add it again",
+                                                     (long long)gone.itemID]];
+    }
 }
 
 - (BOOL)retryItem:(int64_t)itemID

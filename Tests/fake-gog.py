@@ -10,7 +10,7 @@
 # unless another is named: games, their files and DLCs, each file's bytes
 # made from its seed (so their MD5s and chunks are known), as GOG answers
 # for them: the listing 100 a page, gameDetails, the owned ids, v2/games,
-# the icons; a manualUrl redirects (with the token only) to the CDN, which
+# the icons' addresses and the icons (one-colour PNGs); a manualUrl redirects (with the token only) to the CDN, which
 # answers HEAD, ranged GETs (206, ETag the MD5 as Fastly's, If-Range
 # ignored as GOG's), and the checksum XML beside an installer.
 #
@@ -21,6 +21,9 @@
 #   {"fail": "<path part>", "status": N, "times": K}  the next K requests
 #                                          whose path holds it answered N
 #   {"expire": true}                       the access token refused (401)
+#   {"listing": "html"|"untotalled", "times": K}  the next K listing pages
+#                                          an error page (200, not JSON), or
+#                                          without their totalPages
 #   {"stall": "<filename>", "after": N}    its downloads send N bytes, then
 #                                          wait (a transfer stopped midway)
 #   {"release": "<filename>"}              the stalled downloads go on
@@ -30,13 +33,23 @@
 # GET /_control gives the requests counted, by kind.
 #
 # This is free and unencumbered software released into the public domain.
-import argparse, hashlib, json, os, sys, threading, time, urllib.parse
+import argparse, hashlib, json, os, struct, sys, threading, time, urllib.parse, zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 CHUNK = 10 << 20
 ACCESS = 'fake-access-token'
 REFRESH = 'fake-refresh-token'
 CODE = 'fake-login-code'
+
+
+def png(seed, side=32):
+    """A side x side PNG of one colour made from seed: a game's icon."""
+    def chunk(kind, data):
+        return struct.pack('>I', len(data)) + kind + data + struct.pack('>I', zlib.crc32(kind + data) & 0xffffffff)
+    rgb = bytes(((seed * 53) & 0xff, (seed * 97) & 0xff, (seed * 151) & 0xff))
+    rows = b''.join(b'\0' + rgb * side for _ in range(side))
+    return (b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', side, side, 8, 2, 0, 0, 0)) +
+            chunk(b'IDAT', zlib.compress(rows)) + chunk(b'IEND', b''))
 
 
 def content(seed, size):
@@ -56,6 +69,7 @@ class Library:
         self.fails = []
         self.stalls = {}  # filename -> [bytes sent before waiting, threading.Event released]
         self.expired = False
+        self.badlisting = None
         self.counts = {}
         self.files = {}
         self.index()
@@ -192,6 +206,8 @@ class Handler(BaseHTTPRequestHandler):
                     LIB.fails.append({'fail': c['fail'], 'status': c.get('status', 500), 'times': c.get('times', 1)})
                 if 'expire' in c:
                     LIB.expired = c['expire']
+                if 'listing' in c:
+                    LIB.badlisting = [c['listing'], c.get('times', 1)]
                 if 'stall' in c:
                     LIB.stalls[c['stall']] = [c.get('after', 0), threading.Event()]
                 if 'release' in c and c['release'] in LIB.stalls:
@@ -241,6 +257,13 @@ class Handler(BaseHTTPRequestHandler):
                              'image': '//images.gog.test/' + g['slug'], 'updates': g.get('updates', 0),
                              'isHidden': g.get('hidden', False), 'worksOn': {}, 'dlcCount': 0}
                             for g in games[(page - 1) * 100:page * 100]]
+                with LIB.lock:
+                    bad = LIB.badlisting
+                    if bad and bad[1] > 0:
+                        bad[1] -= 1
+                        if bad[0] == 'html':
+                            return self.answer(200, b'<html>Service unavailable</html>', ctype='text/html')
+                        return self.answer(200, {'page': page, 'products': products})
                 return self.answer(200, {'totalPages': pages, 'page': page, 'products': products})
             if path.startswith('/account/gameDetails/'):
                 self.count('details')
@@ -275,8 +298,11 @@ class Handler(BaseHTTPRequestHandler):
             if path == '/products':
                 self.count('icons')
                 ids = [int(i) for i in q.get('ids', [''])[0].split(',') if i]
-                return self.answer(200, [{'id': i, 'images': {'icon': '//images.gog.test/icon-%d.png' % i}} for i in ids])
+                return self.answer(200, [{'id': i, 'images': {'icon': '//images-1.gog-statics.com/icon-%d.png' % i}} for i in ids])
             return self.answer(404)
+        if host == 'images-1.gog-statics.com' and path.startswith('/icon-') and path.endswith('.png'):
+            self.count('icon')
+            return self.answer(200, png(int(path[6:-4])), ctype='image/png', head=head)
         if host == 'cdn.gog.test':
             name = urllib.parse.unquote(path.rsplit('/', 1)[1])
             xml = name.endswith('.xml')

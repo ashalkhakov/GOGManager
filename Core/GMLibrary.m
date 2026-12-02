@@ -485,3 +485,17 @@ static NSString *GMSetKeyPrefix(GMGameFile *f)
 }
 
 @end
+
+NSString *GMFallbackLanguage(NSArray<GMGameFile *> *files, NSArray<NSString *> *langs)
+{
+    if (!langs.count) return nil;
+    NSString *first = nil;
+    for (GMGameFile *f in files) {
+        if (f.kind == GMKindExtra || !f.language.length) continue;
+        for (NSString *l in langs) {
+            if (GMEqualFold(l, f.language)) return nil;
+        }
+        if (!first) first = f.language;
+    }
+    return first;
+}

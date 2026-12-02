@@ -6,7 +6,9 @@
 # This is free and unencumbered software released into the public domain.
 import re, os
 os.chdir(os.path.join(os.path.dirname(__file__), '..'))
-src = open('Model/GOGManager.xcdatamodeld/GOGManager.xcdatamodel/contents').read()
+# The current version's (.xccurrentversion names it)
+current = re.search(r'<string>(.*?)</string>', open('Model/GOGManager.xcdatamodeld/.xccurrentversion').read()).group(1)
+src = open('Model/GOGManager.xcdatamodeld/' + current + '/contents').read()
 types = {'String': 'NSString *', 'Date': 'NSDate *', 'Binary': 'NSData *', 'Boolean': 'BOOL',
          'Integer 16': 'int16_t', 'Integer 32': 'int32_t', 'Integer 64': 'int64_t', 'Double': 'double'}
 blocks = list(re.finditer(r'<entity name="(\w+)" representedClassName="(\w+)"(.*?)</entity>', src, re.S))

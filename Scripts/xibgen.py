@@ -163,20 +163,23 @@ def progress(id, x, y, w, h, m=''):
 
 
 def table(id, x, y, w, h, columns, m='', outline=False, multiple=True, menu=None, header=True, source_list=False, empty=True,
-          resizing='lastColumnOnly', hscroll=True):
-    # columns: (identifier, title, width[, alignment])
+          resizing='lastColumnOnly', hscroll=True, row_height=None, cell_classes=None):
+    # columns: (identifier, title, width[, alignment]); cell_classes: a
+    # column's data cell's class, by identifier, when it draws more than text
     kind = 'outlineView' if outline else 'tableView'
     cols = []
     for c in columns:
         cid, title, cw = c[:3]
         align = c[3] if len(c) > 3 else 'left'
+        cls = (cell_classes or {}).get(cid)
+        custom = f' customClass="{cls}"' if cls else ''
         cols.append(f'''<tableColumn identifier="{cid}" width="{cw}" minWidth="30" maxWidth="2000" id="{id}{cid}Column">
   <tableHeaderCell key="headerCell" lineBreakMode="truncatingTail" borderStyle="border" alignment="{align}" title="{esc(title)}">
     {font()}
     <color key="textColor" name="headerTextColor" catalog="System" colorSpace="catalog"/>
     <color key="backgroundColor" name="headerColor" catalog="System" colorSpace="catalog"/>
   </tableHeaderCell>
-  <textFieldCell key="dataCell" lineBreakMode="truncatingTail" selectable="YES" editable="NO" alignment="{align}" title="Text" id="{id}{cid}Cell">
+  <textFieldCell key="dataCell" lineBreakMode="truncatingTail" selectable="YES" editable="NO" alignment="{align}" title="Text"{custom} id="{id}{cid}Cell">
     {font()}
     {CTC}
     {CBG}
@@ -196,6 +199,8 @@ def table(id, x, y, w, h, columns, m='', outline=False, multiple=True, menu=None
         attrs += ' selectionHighlightStyle="sourceList" rowHeight="20"'
     else:
         attrs += ' alternatingRowBackgroundColors="YES"'
+    if row_height:
+        attrs += f' rowHeight="{row_height}"'
     menu_outlet = f'\n          <outlet property="menu" destination="{menu}" id="{id}MenuOutlet"/>' if menu else ''
     inner_h = h - 25 if header else h - 2
     head = f'''
@@ -417,7 +422,7 @@ sidebar = table('sidebar', 0, 0, SIDE, PH, [('title', 'Place', 140), ('count', '
 
 GAMES = 360
 games = table('gamesTable', 0, 0, GAMES, PH - 40, [('title', 'Game', 180), ('status', 'Status', 96), ('fetch', 'To Fetch', 70, 'right')],
-              menu='gamesMenu', resizing='firstColumnOnly')
+              menu='gamesMenu', resizing='firstColumnOnly', row_height=26, cell_classes={'title': 'GMIconTitleCell', 'status': 'GMCenteredCell', 'fetch': 'GMCenteredCell'})
 files = table('filesOutline', 0, 0, PW - GAMES - 1, PH - 40, [('name', 'File', 200), ('category', 'Status', 96), ('os', 'System', 64),
                                                               ('language', 'Language', 76), ('size', 'Size', 70, 'right')],
               outline=True, menu='filesMenu', resizing='firstColumnOnly')

@@ -97,21 +97,6 @@ static BOOL GMPresent(GMGameFile *f)
     return ([f.os isEqual:@"windows"] && s.osWindows) || ([f.os isEqual:@"mac"] && s.osMac) || ([f.os isEqual:@"linux"] && s.osLinux);
 }
 
-/* The language a game's files are wanted in when none of them is in the
-   filter's: its first, in listing order; nil if the filter matches one of
-   its languages, or takes them all. */
-+ (NSString *)fallbackOf:(NSArray<GMGameFile *> *)files langs:(NSArray<NSString *> *)langs
-{
-    if (!langs.count) return nil;
-    NSString *first = nil;
-    for (GMGameFile *f in files) {
-        if (f.kind == GMKindExtra || !f.language.length) continue;
-        if (GMMemberFold(langs, f.language)) return nil;
-        if (!first) first = f.language;
-    }
-    return first;
-}
-
 + (BOOL)langWanted:(GMGameFile *)f langs:(NSArray<NSString *> *)langs fallback:(NSString *)fallback
 {
     if (!langs.count) return YES;
@@ -158,15 +143,13 @@ static BOOL GMPresent(GMGameFile *f)
     }
     BOOL named = library.named;
     int counts[GMViewCount] = { 0 };
-    NSMutableArray *sup = [NSMutableArray array], *only = [NSMutableArray array], *maybe = [NSMutableArray array];
-    NSUInteger archived = 0;
 
     for (GMGame *g in library.games) {
         @autoreleasepool {
             NSArray<GMGameFile *> *files = g.orderedFiles;
             NSArray<GMFileSet *> *sets = g.orderedSets;
             BOOL shown = !g.hidden || s.showHidden;
-            NSString *fallback = [self fallbackOf:files langs:langs];
+            NSString *fallback = GMFallbackLanguage(files, langs);
             BOOL gameIgnored = [ignore containsObject:GMIgnoreKeyOfGame(g)];
             g.ignored = gameIgnored;
 
@@ -273,8 +256,10 @@ static BOOL GMPresent(GMGameFile *f)
             for (int c = 1; c < GMCategoryCount; c++) {
                 if (ncat[c] && GMCategoryRank(c) > GMCategoryRank(worst)) worst = c;
             }
+            // Old files, those archived in old/<date>/ too: a game whose
+            // only old files are archived is in the Old view all the same
             int oldCount = 0;
-            for (GMOldFile *o in g.oldFiles) oldCount += o.place == GMOldUnlisted;
+            for (GMOldFile *o in g.oldFiles) oldCount += o.place == GMOldUnlisted || o.place == GMOldArchived;
             g.category = worst;
             g.updateSets = updateSets;
             g.updateBytes = updateBytes;
@@ -298,6 +283,8 @@ static BOOL GMPresent(GMGameFile *f)
                 if (hasLocal && !update && !missing && !suspect) views |= 1 << GMViewDownloaded;
                 if (oldCount) views |= 1 << GMViewOld;
                 for (int v = 0; v < GMViewOld; v++) counts[v] += (views >> v) & 1;
+                // The Old count, what the view lists: not an ignored game's
+                if (oldCount) counts[GMViewOld] += oldCount;
             }
             g.views = views;
 
@@ -315,7 +302,6 @@ static BOOL GMPresent(GMGameFile *f)
                 }
                 if (o.place == GMOldArchived) {
                     o.verdict = GMOldReplaced;
-                    archived++;
                     continue;
                 }
                 NSString *os = GMOSOfFilename(o.name);
@@ -331,7 +317,6 @@ static BOOL GMPresent(GMGameFile *f)
                     current = all && any;
                 }
                 o.verdict = !named ? GMOldMaybe : current ? GMOldSuperseded : GMOldOnlyCopy;
-                [(!named ? maybe : current ? sup : only) addObject:o];
             }
         }
     }
@@ -339,7 +324,7 @@ static BOOL GMPresent(GMGameFile *f)
     folder.countMissing = counts[GMViewMissing];
     folder.countDownloaded = counts[GMViewDownloaded];
     folder.countAll = counts[GMViewAll];
-    folder.countOld = (int32_t)(sup.count + only.count + maybe.count + archived);
+    folder.countOld = counts[GMViewOld];
     folder.named = named;
 }
 

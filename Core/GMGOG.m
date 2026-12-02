@@ -252,3 +252,24 @@ static GMCDN *GMCDNFail(GMCDN *r, NSInteger status, GMHTTPKind kind, NSString *e
 }
 
 @end
+
+BOOL GMIconURLAllowed(NSString *url)
+{
+    NSString *pre = @"https://images-";
+    if (![url hasPrefix:pre] || url.length > 1024 || ![url hasSuffix:@".png"]) return NO;
+    NSUInteger i = pre.length, n = 0;
+    while (i + n < url.length && n < 3 && [url characterAtIndex:i + n] >= '0' && [url characterAtIndex:i + n] <= '9') n++;
+    if (!n || n > 2 || ![[url substringFromIndex:i + n] hasPrefix:@".gog-statics.com/"]) return NO;
+    for (NSUInteger k = 0; k < url.length; k++) {
+        unichar c = [url characterAtIndex:k];
+        if (c <= ' ' || c >= 0x7f || c == '\\') return NO;
+    }
+    return YES;
+}
+
+BOOL GMIsPNG(NSData *data)
+{
+    static const uint8_t sig[8] = { 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n' };
+    return data.length > 8 && !memcmp(data.bytes, sig, 8);
+}
+

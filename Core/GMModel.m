@@ -120,7 +120,7 @@
 @end
 
 @implementation GMQueueItem
-@dynamic id, itemID, state, why, gameID, title, folder, slug, setKey, heldUntil, addedAt, paused, planned, plan, removing, reconcile, swept, unheld, bytesDone, bytesTotal, rate, members;
+@dynamic id, itemID, state, why, gameID, title, folder, slug, setKey, heldUntil, addedAt, paused, planned, plan, removing, shares, reconcile, swept, unheld, bytesDone, bytesTotal, rate, members;
 - (void)awakeFromInsert
 {
     [super awakeFromInsert];

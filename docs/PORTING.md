@@ -8,6 +8,12 @@ structure is not. Foundation does what magog wrote itself (JSON, HTTP,
 threads, files), and the library lives in Core Data rather than in
 magog's cache of JSON files.
 
+Level with magog at 6bb09c9 (2026-12-02). The port began from 706149d
+(2026-11-30); of the 37 commits since, those that change what magog
+does were taken (see "Taken from later magog" below); the rest are
+about its C++ (arenas, i686, the compiler), its Dear ImGui window, or
+its JSON-file cache and queue.json, which the store replaces.
+
 ## Architecture
 
     Core/      GMCore: Foundation and Core Data only. The GOG client, the
@@ -15,7 +21,9 @@ magog's cache of JSON files.
                file is to the user), downloads, finalizing, the engine
                that runs syncs, scans and downloads on queues.
     Model/     GOGManager.xcdatamodeld: the one model of the library, the
-               folder, the settings and the downloads.
+               folder, the settings and the downloads. A change is a new
+               version (.xccurrentversion), so stores migrate as they open;
+               Scripts/model-classes.py then writes Core/GMModel.
     Server/    gogmanager-server: the store served by ODataKit
                (HTTPServerKit), the engine running beside it, its
                operations as OData actions; sign-in optional (JWT, as
@@ -47,7 +55,8 @@ magog's cache of JSON files.
 | sched.cpp, place.cpp (ImGui frames, window placement) | not needed: AppKit | |
 | config.cpp | Settings, Library, Alias, Ignore entities; GMEngine | done |
 | commands.cpp, cli.cpp | Tool/GMTool.m: `gogmanager` (Tests/cli-check.sh) | done |
-| gui*.cpp, ui.cpp, theme, fonts, icons, image, wuffs | AppKit/ with XIBs (written by Scripts/xibgen.py, checked against the 2014 HIG by Tests/hig-check.py), a library window with a sidebar, over the server (Tests/app-check.sh) | done |
+| gui*.cpp, ui.cpp, theme, fonts, image, wuffs | AppKit/ with XIBs (written by Scripts/xibgen.py, checked against the 2014 HIG by Tests/hig-check.py), a library window with a sidebar, over the server (Tests/app-check.sh) | done |
+| jobs.cpp: icons (JOB_ICON) | AppKit/GMIconCache: each game's icon, from GOG's image servers only, kept in the user's caches folder; GMIconTitleCell draws it beside the title | done |
 | faults.cpp, fixture.cpp, selftest.cpp, test/*.cpp | Tests/: GMCoreCheck.m, serve-check.py, the fake GOG (fake-gog.py) | done |
 
 ## Kept from magog, on purpose
@@ -64,10 +73,38 @@ magog's cache of JSON files.
 - The rolling refresh (a thirtieth of records each sync) and the update
   marks (docs/gog-notes.md).
 
+## Taken from later magog
+
+- a97c646: sync falls back to a game's first language, as the view
+  does (GMFallbackLanguage), so a game listed only in German is resolved
+  under an English filter.
+- 2bbd582, 7ba78d5 #13: a listing page that names no page count, or
+  isn't JSON, fails the sync rather than dropping games; at most 1000
+  pages.
+- 4e6d6d9 #98: no platform checked wants no installers.
+- 32ba6b5: a finished item stops refusing its set once its files are
+  gone from the game folder.
+- a3367cd: a game whose only old files are in `old/<date>/` is in the
+  Old view; the Old count is what the view lists.
+- ce57c34, 737a928: a network failure while rechecking, or a staged
+  file that can't be hashed while reconciling, holds the item instead of
+  failing it or forgetting the file.
+- 406e054 #70, #75: a rewritten `.state` is cut to its length; an
+  answer from GOG, and Resume, end the network hold.
+- 7ba78d5 #15: Retry-After and expires_in bounded before multiplying.
+- 406e054 #64: recycling matches a path's exact name before one that
+  differs only in case.
+- 4dd4b7a: adding sets indexes the queue once per batch.
+- 2611c6d: a placed download's folder scan waits while the queue works
+  (four times the last scan, 5 to 60 s).
+- 406e054 #78: an item that leaves a file to another (the same file at
+  the same name, fetched once) records that item (QueueItem.shares, the
+  model's second version); removing it blocks this one, saying so,
+  instead of letting it finish without the file. Nothing is left to an
+  item being removed.
+
 ## Not ported (yet)
 
-- magog's icons and game images in the views (the store keeps each
-  game's icon URL; the app shows none yet).
 - magog's fault injection (faults.cpp) and its platform self-test
   (selftest.cpp): the checks run against a fake GOG instead.
 - The Recycle Bin's free-space and path-length checks of Windows

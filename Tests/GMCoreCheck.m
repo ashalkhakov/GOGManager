@@ -51,6 +51,7 @@ static void checkBase(void)
     CHECK(!GMParseContentRange(@"bytes 0-10/10").ok);
     CHECK(GMParseHTTPDate(@"Sun, 06 Nov 1994 08:49:37 GMT") == 784111777000LL);
     CHECK(GMRetryAfter(@"120", 0) == 120000);
+    CHECK(GMRetryAfter(@"99999999999999999", 0) == GMDay, @"a huge Retry-After, bounded before it is multiplied");
     CHECK(GMRetryAfter(@"Sun, 06 Nov 1994 08:49:37 GMT", 784111770000LL) == 7000);
     CHECK([GMLoginCode(@"https://embed.gog.com/on_login_success?origin=client&code=ab%2Bc") isEqual:@"ab+c"]);
     CHECK(GMLoginCode(@"https://evil.example/on_login_success?code=x") == nil);
@@ -255,7 +256,7 @@ static void checkDownloads(GMStore *store, GMSession *session, NSManagedObjectCo
     GMAddSum *sum = [queue addSets:setsIn(ctx, GMViewUpdates, 1001) anyFile:NO adopt:NO];
     CHECK(sum.items == 1 && sum.checks == 1 && sum.files == 1, @"%@", sum.summary);
     sum = [queue addSets:setsIn(ctx, GMViewMissing, 0) anyFile:NO adopt:NO];
-    CHECK(sum.items == 2 && sum.guessed == 2, @"%@", sum.summary);  // Kestrel waits for its folder
+    CHECK(sum.items == 3 && sum.guessed == 2, @"%@", sum.summary);  // Kestrel waits for its folder
     // The stray folder confirmed as Kestrel's: its write target
     [ctx performBlockAndWait:^{
         GMLibraryFolder *folder = [ctx executeFetchRequest:[NSFetchRequest fetchRequestWithEntityName:@"Library"] error:NULL].firstObject;
@@ -303,12 +304,103 @@ static void checkDownloads(GMStore *store, GMSession *session, NSManagedObjectCo
         for (GMOldFile *o in g.oldFiles) replaced += o.verdict == GMOldReplaced;
         CHECK(replaced == 2, @"%lu replaced", (unsigned long)replaced);
     }];
-    CHECK([queue clearDone] == 5);
+
+    // A finished set's file deleted: the set may be queued again, its done
+    // item no longer saying it is already there
+    NSString *orchard = [root stringByAppendingPathComponent:@"glass_orchard/setup_glass_orchard_1.1_(german).exe"];
+    CHECK([[NSData dataWithContentsOfFile:orchard] isEqual:GMFakeContent(12, 70000)], @"the fallback language's installer");
+    NSString *orchardBin = [root stringByAppendingPathComponent:@"glass_orchard/glass_orchard_1.1_data.bin"];
+    CHECK([[NSData dataWithContentsOfFile:orchardBin] isEqual:GMFakeContent(14, 50000)], @"its second part");
+    [fm removeItemAtPath:orchard error:NULL];
+    [fm removeItemAtPath:orchardBin error:NULL];
+    rescan(ctx);
+    sum = [queue addSets:setsIn(ctx, GMViewMissing, 1005) anyFile:NO adopt:NO];
+    CHECK(sum.items == 1 && sum.queued == 0, @"queued again once deleted: %@", sum.summary);
+    CHECK([queue waitIdle:120], @"%@", queueStates(ctx));
+    CHECK([[NSData dataWithContentsOfFile:orchard] isEqual:GMFakeContent(12, 70000)], @"fetched again: %@", queueStates(ctx));
+    CHECK([queue clearDone] == 7);
+
     [queue stop];
 
     // The old installer, recycled after its game is checked with GOG
     // again (every file named: a verdict at last): planned, then deleted
     // for good (a check never fills the user's bin)
+    // Every other game's files named first (Glass Orchard's French one is
+    // outside the filter): an old file's verdict needs every name known
+    GMSync *naming = [[GMSync alloc] initWithGOG:gog context:ctx];
+    naming.names = YES;
+    CHECK([naming run] == 0);
+
+    // Two sets with the same file (the shared second part of Glass
+    // Orchard's German and French installers): fetched once, by the first
+    // item, which the second records (both named now). The first removed, the second is
+    // blocked, not left to finish without that file.
+    [fm removeItemAtPath:orchard error:NULL];
+    [fm removeItemAtPath:orchardBin error:NULL];
+    rescan(ctx);
+    // Glass Orchard's every language resolved (the French set is outside
+    // the filter: queued as any file)
+    GMSync *every = [[GMSync alloc] initWithGOG:gog context:ctx];
+    every.filter = [[GMFilter alloc] init];
+    every.onlyGames = [NSSet setWithObject:@1005];
+    CHECK([every run] == 0);
+    GMQueue *shared = [[GMQueue alloc] initWithStore:store gog:gog dataFolder:data];
+    [shared start];
+    [shared pauseAll:YES];
+    __block NSManagedObjectID *german = nil, *french = nil;
+    [ctx performBlockAndWait:^{
+        for (GMFileSet *set in [[[GMLibrary alloc] initWithContext:ctx] gameWithID:1005].orderedSets) {
+            NSString *first = set.orderedMembers.firstObject.filename;
+            if (set.orderedMembers.count != 2) continue;
+            if ([first isEqual:@"setup_glass_orchard_1.1_(german).exe"]) german = set.objectID;
+            if ([first isEqual:@"setup_glass_orchard_1.1_(french).exe"]) french = set.objectID;
+        }
+    }];
+    CHECK(german && french, @"Glass Orchard's two-part sets");
+    sum = [shared addSets:german ? @[ german ] : @[] anyFile:NO adopt:NO];
+    CHECK(sum.items == 1 && sum.files == 2, @"%@", sum.summary);
+    sum = [shared addSets:french ? @[ french ] : @[] anyFile:YES adopt:NO];
+    CHECK(sum.items == 1 && sum.files == 1, @"the shared part left to the German item: %@", sum.summary);
+    __block int64_t germanItem = 0, frenchItem = 0;
+    __block NSString *shares = nil;
+    [ctx performBlockAndWait:^{
+        for (GMQueueItem *it in [ctx executeFetchRequest:[NSFetchRequest fetchRequestWithEntityName:@"QueueItem"] error:NULL]) {
+            [ctx refreshObject:it mergeChanges:NO];
+            if (it.gameID != 1005 || it.state == GMItemDone) continue;
+            if (it.members.count == 2) germanItem = it.itemID;
+            if (it.members.count == 1) {
+                frenchItem = it.itemID;
+                shares = it.shares;
+            }
+        }
+    }];
+    NSString *germanID = [NSString stringWithFormat:@"%lld", germanItem];
+    CHECK(germanItem && frenchItem && [shares isEqual:germanID], @"shares %@ (German item %@)", shares, germanID);
+    CHECK(![shared removeItem:germanItem]);
+    CHECK([shared waitIdle:120], @"%@", queueStates(ctx));
+    __block GMItemState frenchState = 0;
+    __block NSString *frenchWhy = nil;
+    [ctx performBlockAndWait:^{
+        for (GMQueueItem *it in [ctx executeFetchRequest:[NSFetchRequest fetchRequestWithEntityName:@"QueueItem"] error:NULL]) {
+            [ctx refreshObject:it mergeChanges:NO];
+            if (it.itemID != frenchItem) continue;
+            frenchState = it.state;
+            frenchWhy = it.why;
+        }
+    }];
+    CHECK(frenchState == GMItemBlocked && [frenchWhy rangeOfString:@"was fetching some of its files and was removed"].location != NSNotFound,
+          @"the French item, its shared part's fetcher removed: %@", queueStates(ctx));
+    CHECK(![shared removeItem:frenchItem]);
+    [shared pauseAll:NO];
+    CHECK([shared waitIdle:120], @"%@", queueStates(ctx));
+    // The German set fetched again, for the checks that follow
+    sum = [shared addSets:german ? @[ german ] : @[] anyFile:NO adopt:NO];
+    CHECK(sum.items == 1, @"%@", sum.summary);
+    CHECK([shared waitIdle:120], @"%@", queueStates(ctx));
+    CHECK([[NSData dataWithContentsOfFile:orchardBin] isEqual:GMFakeContent(14, 50000)], @"%@", queueStates(ctx));
+    CHECK([shared clearDone] == 1, @"%@", queueStates(ctx));
+    [shared stop];
+
     GMRecycle *recycle = [[GMRecycle alloc] initWithStore:store gog:gog dataFolder:data];
     NSString *why = nil;
     NSArray<GMRecycleFile *> *plan = [recycle recyclePaths:@[ @"Ashen_Reach/setup_ashen_reach_1.4.1_(70000).exe", @"Ashen_Reach/nope.exe" ]
@@ -319,6 +411,15 @@ static void checkDownloads(GMStore *store, GMSession *session, NSManagedObjectCo
     plan = [recycle recyclePaths:@[ [ashen stringByAppendingPathComponent:@"setup_ashen_reach_1.4.1_(70000).exe"] ] delete:YES onlyCopy:NO run:YES error:&why];
     CHECK(plan.count == 1 && plan[0].done, @"%@ %@", why, plan.firstObject.error);
     CHECK(![fm fileExistsAtPath:[ashen stringByAppendingPathComponent:@"setup_ashen_reach_1.4.1_(70000).exe"]], @"deleted");
+    // Its only old files now the set archived in old/<date>/: still in the
+    // Old view, and counted
+    rescan(ctx);
+    [ctx performBlockAndWait:^{
+        GMLibraryFolder *folder = [ctx executeFetchRequest:[NSFetchRequest fetchRequestWithEntityName:@"Library"] error:NULL].firstObject;
+        GMGame *g = [[[GMLibrary alloc] initWithContext:ctx] gameWithID:1001];
+        CHECK((g.views >> GMViewOld) & 1 && g.oldCount == 2 && folder.countOld == 2, @"Old: %d, %d files, %d counted", (g.views >> GMViewOld) & 1,
+              g.oldCount, folder.countOld);
+    }];
 
     // Stopped midway, then resumed from the .download and .state: the CDN
     // stalls after the first chunk (the fake GOG holds the rest back), the
@@ -361,6 +462,96 @@ static void checkDownloads(GMStore *store, GMSession *session, NSManagedObjectCo
     NSNumber *from = fakeControl(nil)[[@"from " stringByAppendingString:ashenName]];
     CHECK(from.longLongValue == GMChunkSize, @"resumed from byte %@, not after the first chunk", from);
     [again stop];
+
+    // Finalize's last look at GOG fails on the network (503): the item is
+    // held and tried again, not failed
+    GMJobMember *kept = [[GMJobMember alloc] init];
+    kept.state = GMMemberKeep;
+    kept.record = [[GMRecord alloc] init];
+    kept.record.item = 99;
+    kept.record.file = @"setup_glass_orchard_1.1_(german).exe";
+    kept.record.url = @"/downloads/glass_orchard/de1installer0";
+    kept.record.bytes = 70000;
+    kept.record.md5 = [GMMD5 hexOfData:GMFakeContent(12, 70000)];
+    GMJobItem *job = [[GMJobItem alloc] init];
+    job.itemID = 99;
+    job.gameID = 1005;
+    job.folder = job.slug = @"glass_orchard";
+    job.members = @[ kept ];
+    CHECK(fakeControl(@{ @"fail": @"glass_orchard/de1installer0", @"status": @503, @"times": @1 }));
+    GMFinalize *fin = [[GMFinalize alloc] initWithGOG:gog fs:rw owned:[NSSet set] cancel:nil];
+    fin.savePlan = ^BOOL(NSString *plan) {
+        return YES;
+    };
+    GMItemOutcome out = [fin finalize:job removeFolders:NO];
+    CHECK(out == GMItemOutHeld, @"a network failure while rechecking: outcome %ld, %@", (long)out, fin.error);
+
+    // Reconcile finds a staged file whose record was lost, and can't hash
+    // it to the end (stopped here; a file another program holds, a read
+    // error): the member's record stays, and the item is held
+    NSString *tempDir = [root stringByAppendingPathComponent:@"glass_orchard/!Temp/glass_orchard"];
+    [fm createDirectoryAtPath:tempDir withIntermediateDirectories:YES attributes:nil error:NULL];
+    NSString *stagedPath = [tempDir stringByAppendingPathComponent:@"setup_glass_orchard_1.1_(french).exe"];
+    [GMFakeContent(13, 70000) writeToFile:stagedPath atomically:NO];
+    GMJobMember *lost = [[GMJobMember alloc] init];
+    lost.state = GMMemberDownloaded;
+    lost.record = [[GMRecord alloc] init];
+    lost.record.item = 98;
+    lost.record.file = stagedPath.lastPathComponent;
+    lost.record.url = @"/downloads/glass_orchard/fr1installer0";
+    lost.record.bytes = 70000;
+    lost.record.part = GMFileIDOf(stagedPath);  // its part, renamed to its name: staged
+    job.itemID = 98;
+    job.members = @[ lost ];
+    GMCancel *stop = [[GMCancel alloc] init];
+    [stop stop];
+    GMFinalize *rec = [[GMFinalize alloc] initWithGOG:gog fs:rw owned:[NSSet set] cancel:stop];
+    __block NSUInteger saved = 0;
+    rec.saveRecord = ^BOOL(GMRecord *r) {
+        saved++;
+        return YES;
+    };
+    out = [rec reconcile:job];
+    CHECK(out == GMItemOutHeld && lost.record.part.ok && lost.state == GMMemberDownloaded && !saved,
+          @"a staged file not hashed: outcome %ld, part %d, state %d, %lu saved", (long)out, lost.record.part.ok, lost.state, (unsigned long)saved);
+    CHECK([fm fileExistsAtPath:stagedPath], @"the staged file kept");
+    [fm removeItemAtPath:[root stringByAppendingPathComponent:@"glass_orchard/!Temp"] error:NULL];
+}
+
+/* A store made with the first model (before QueueItem.shares) opens with
+   the current one, migrated, its queue kept. */
+static void checkMigration(NSString *momd)
+{
+    NSString *data = GMTemp(@"migrate");
+    NSURL *url = [NSURL fileURLWithPath:[data stringByAppendingPathComponent:@"GOGManager.sqlite"]];
+    NSError *error = nil;
+    @autoreleasepool {
+        GMStore *old = [GMStore storeAtURL:url model:[NSURL fileURLWithPath:[momd stringByAppendingPathComponent:@"GOGManager.mom"]] error:&error];
+        CHECK(old && !((NSEntityDescription *)old.model.entitiesByName[@"QueueItem"]).attributesByName[@"shares"], @"the first model: %@", error);
+        if (!old) return;
+        NSManagedObjectContext *ctx = [old newContext];
+        [ctx performBlockAndWait:^{
+            NSManagedObject *it = [NSEntityDescription insertNewObjectForEntityForName:@"QueueItem" inManagedObjectContext:ctx];
+            [it setValue:@41 forKey:@"itemID"];
+            [it setValue:@"Ashen Reach" forKey:@"title"];
+            NSError *e = nil;
+            CHECK([ctx save:&e], @"%@", e);
+        }];
+        for (NSPersistentStore *ps in old.coordinator.persistentStores) [old.coordinator removePersistentStore:ps error:NULL];
+    }
+    GMStore *store = [GMStore storeAtURL:url model:[NSURL fileURLWithPath:momd] error:&error];
+    CHECK(store && ((NSEntityDescription *)store.model.entitiesByName[@"QueueItem"]).attributesByName[@"shares"], @"migrated: %@", error);
+    if (!store) return;
+    NSManagedObjectContext *ctx = [store newContext];
+    [ctx performBlockAndWait:^{
+        NSArray<GMQueueItem *> *items = [ctx executeFetchRequest:[NSFetchRequest fetchRequestWithEntityName:@"QueueItem"] error:NULL];
+        CHECK(items.count == 1 && items[0].itemID == 41 && [items[0].title isEqual:@"Ashen Reach"] && !items[0].shares, @"%lu items",
+              (unsigned long)items.count);
+        items.firstObject.shares = @"7";
+        NSError *e = nil;
+        CHECK([ctx save:&e], @"%@", e);
+    }];
+    for (NSPersistentStore *ps in store.coordinator.persistentStores) [store.coordinator removePersistentStore:ps error:NULL];
 }
 
 static void checkSyncAndScan(NSString *momd)
@@ -404,7 +595,7 @@ static void checkSyncAndScan(NSString *momd)
     [ctx performBlockAndWait:^{
         GMLibrary *lib = [[GMLibrary alloc] initWithContext:ctx];
         NSArray<GMGame *> *games = lib.games;
-        CHECK(games.count == 4, @"%lu games", (unsigned long)games.count);
+        CHECK(games.count == 5, @"%lu games", (unsigned long)games.count);
         GMGame *ashen = [lib gameWithID:1001];
         CHECK(ashen.orderedFiles.count == 7, @"%lu files", (unsigned long)ashen.orderedFiles.count);
         // The English Windows installer, two parts, one set
@@ -424,7 +615,21 @@ static void checkSyncAndScan(NSString *momd)
         }
         GMGame *kestrel = [lib gameWithID:1003];
         CHECK(kestrel.orderedProducts.count == 2 && kestrel.orderedProducts[1].isDLC);
-        CHECK([kestrel.iconURL hasPrefix:@"https://images.gog.test/"], @"%@", kestrel.iconURL);
+        CHECK(GMIconURLAllowed(kestrel.iconURL), @"%@", kestrel.iconURL);
+        CHECK(!GMIconURLAllowed(@"https://images.gog.com/x.png") && !GMIconURLAllowed(@"https://images-123.gog-statics.com/x.png") &&
+              !GMIconURLAllowed(@"http://images-1.gog-statics.com/x.png") && !GMIconURLAllowed(@"https://images-1.gog-statics.com/x.jpg") &&
+              !GMIconURLAllowed(@"https://images-1.gog-statics.com.evil/x.png") && !GMIconURLAllowed(@"https://images-1.gog-statics.com/a b.png"));
+        // Listed only in German and French: the first, German, under the English filter
+        for (GMGameFile *f in [lib gameWithID:1005].orderedFiles) {
+            if ([f.language isEqual:@"Deutsch"]) CHECK(f.resolved && f.bytes == ([f.filename hasSuffix:@".bin"] ? 50000 : 70000), @"the fallback language resolved: %@", f.resolveError);
+            else CHECK(!f.resolved, @"%@ resolved", f.language);
+        }
+        // No platform checked: no installers, the extras still
+        GMFilter *none = [[GMFilter alloc] init];
+        none.noOSes = YES;
+        for (GMGameFile *f in ashen.orderedFiles) {
+            CHECK([none wants:f fallback:nil] == (f.kind == GMKindExtra), @"%@ with no platform checked", f.name);
+        }
         GMGameFile *gone = [lib gameWithID:1004].orderedFiles.firstObject;
         CHECK(gone.gone && !gone.resolved, @"%@", gone.resolveError);
         NSFetchRequest *owned = [NSFetchRequest fetchRequestWithEntityName:@"OwnedProduct"];
@@ -439,6 +644,17 @@ static void checkSyncAndScan(NSString *momd)
     failed = [sync run];
     CHECK(failed == 0);
     CHECK(session.requests - before < 12, @"%ld requests", (long)(session.requests - before));
+
+    // A listing page that isn't one (an error page; one with no totalPages)
+    // fails the sync and leaves the library as it was: no game drops out
+    for (NSString *bad in @[ @"html", @"untotalled" ]) {
+        fakeControl(@{ @"listing": bad });
+        failed = [sync run];
+        CHECK(failed < 0, @"a listing page %@ synced: %ld", bad, (long)failed);
+        [ctx performBlockAndWait:^{
+            CHECK([[GMLibrary alloc] initWithContext:ctx].games.count == 5, @"after a %@ listing page", bad);
+        }];
+    }
 
     // The folder
     NSString *root = GMTemp(@"lib");
@@ -494,7 +710,9 @@ static void checkSyncAndScan(NSString *momd)
         GMGame *lantern = [lib gameWithID:1002];
         CHECK(lantern.category == GMCategoryGalaxy && ((lantern.views >> GMViewUpdates) & 1));
         CHECK([lib gameWithID:1004].category == GMCategoryUnresolved);
-        CHECK(folder.countUpdates == 2 && folder.countMissing == 2 && folder.countAll == 4,
+        GMGameFile *german = [lib gameWithID:1005].orderedFiles.firstObject;
+        CHECK(german.wanted && german.category == GMCategoryNew, @"%@", GMCategoryName(german.category));
+        CHECK(folder.countUpdates == 2 && folder.countMissing == 3 && folder.countAll == 5,
               @"%d %d %d", folder.countUpdates, folder.countMissing, folder.countAll);
         GMActionSum *update = [GMView actionForView:GMViewUpdates games:[GMView gamesInView:GMViewUpdates search:nil library:lib]];
         CHECK(update.sets == 1 && update.files == 1 && update.bytes == 12582912 && update.galaxy == 1,
@@ -523,6 +741,7 @@ int main(int argc, char **argv)
         checkChecksum();
         checkState();
         checkSparse();
+        checkMigration([NSString stringWithUTF8String:argv[1]]);
         checkSyncAndScan([NSString stringWithUTF8String:argv[1]]);
         if (failures) {
             fprintf(stderr, "gm-core-check: %d failed\n", failures);

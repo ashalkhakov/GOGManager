@@ -242,6 +242,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic) BOOL planned;
 @property (nonatomic, copy, nullable) NSString *plan;
 @property (nonatomic) BOOL removing;
+@property (nonatomic, copy, nullable) NSString *shares;
 @property (nonatomic) BOOL reconcile;
 @property (nonatomic) BOOL swept;
 @property (nonatomic) int16_t unheld;

@@ -86,4 +86,10 @@ FOUNDATION_EXPORT NSString *_Nullable GMPagePath(id _Nullable url);
 
 @end
 
+// The language a game's files are wanted in when none of them is in
+// langs: its first, in listing order; nil if langs matches one of its
+// languages, or takes them all. The view, the sync and the scan share it,
+// so what the view wants is also what gets resolved.
+NSString *_Nullable GMFallbackLanguage(NSArray<GMGameFile *> *files, NSArray<NSString *> *langs);
+
 NS_ASSUME_NONNULL_END
