@@ -19,32 +19,9 @@
 
 #pragma once
 #import "GMTransfer.h"
+#import "GMModel.h"
 
 NS_ASSUME_NONNULL_BEGIN
-
-typedef NS_ENUM(int16_t, GMItemState) {
-    GMItemQueued,      // waiting
-    GMItemChecking,    // its present parts are being checked
-    GMItemActive,      // downloading
-    GMItemHeld,        // waiting until heldUntil, on its own
-    GMItemStaged,      // every needed part staged, to finalize
-    GMItemFinalizing,
-    GMItemDone,
-    GMItemPaused,      // by the user
-    GMItemFailed,      // retries exhausted: partials kept
-    GMItemBlocked,     // needs the user: why says
-};
-
-typedef NS_ENUM(int16_t, GMMemberState) {
-    GMMemberTodo,        // to fetch
-    GMMemberKeep,        // present and verified identical: not fetched
-    GMMemberDownloaded,  // every chunk in the partial, to read back
-    GMMemberStaged,      // read back, finished in !Temp
-    GMMemberPlaced,      // in its folder
-    GMMemberFailed,
-};
-
-FOUNDATION_EXPORT NSString *GMItemStateName(GMItemState s);
 
 typedef NS_ENUM(NSInteger, GMItemOutcome) {
     GMItemOutDone = 32,   // finalize: the set is in place
@@ -54,6 +31,7 @@ typedef NS_ENUM(NSInteger, GMItemOutcome) {
     GMItemOutAdopted,     // adopt: Galaxy's files taken
     GMItemOutBlocked,
     GMItemOutGalaxy,
+    GMItemOutHeld,        // the network failed on the way: held, then tried again
     GMItemOutFailed,
 };
 

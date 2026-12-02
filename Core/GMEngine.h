@@ -18,12 +18,6 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-typedef NS_ENUM(int16_t, GMActivityState) {
-    GMActivityRunning,
-    GMActivityDone,
-    GMActivityFailed,
-};
-
 @interface GMEngine : NSObject
 
 // libraryRoot: the installers folder (made the store's Library); nil

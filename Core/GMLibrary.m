@@ -3,14 +3,6 @@
 #import "GMLibrary.h"
 #import "GMBase.h"
 
-static NSArray *GMByPosition(id<NSFastEnumeration> items)
-{
-    NSMutableArray *a = [NSMutableArray array];
-    for (id i in items) [a addObject:i];
-    [a sortUsingDescriptors:@[ [NSSortDescriptor sortDescriptorWithKey:@"position" ascending:YES] ]];
-    return a;
-}
-
 static NSString *GMString(id v)
 {
     return [v isKindOfClass:[NSString class]] ? v : nil;
@@ -27,67 +19,6 @@ NSString *GMPagePath(id url)
     }
     return s;
 }
-
-@implementation GMGameFile (GMLibrary)
-
-- (BOOL)recordCurrent
-{
-    return self.resolvedAt && [self.resolvedVersion ?: @"" isEqual:self.version ?: @""] && [self.resolvedSize ?: @"" isEqual:self.statedSize ?: @""];
-}
-
-- (BOOL)resolved
-{
-    return self.recordCurrent && !self.gone && GMSafeName(self.filename);
-}
-
-- (GMGame *)game
-{
-    return self.product.game;
-}
-
-- (BOOL)isDLC
-{
-    return self.product.isDLC;
-}
-
-@end
-
-@implementation GMGame (GMLibrary)
-
-- (NSArray<GMProduct *> *)orderedProducts
-{
-    return GMByPosition(self.products);
-}
-
-- (NSArray<GMGameFile *> *)orderedFiles
-{
-    NSMutableArray *files = [NSMutableArray array];
-    for (GMProduct *p in self.products) [files addObjectsFromArray:p.files.allObjects];
-    return GMByPosition(files);
-}
-
-- (NSArray<GMFileSet *> *)orderedSets
-{
-    return GMByPosition(self.sets);
-}
-
-- (BOOL)marked
-{
-    return self.markSeenAt && (!self.markClearedAt || [self.markSeenAt compare:self.markClearedAt] == NSOrderedDescending);
-}
-
-@end
-
-@implementation GMFileSet (GMLibrary)
-
-- (NSArray<GMGameFile *> *)orderedMembers
-{
-    NSMutableArray *a = [self.members.allObjects mutableCopy];
-    [a sortUsingDescriptors:@[ [NSSortDescriptor sortDescriptorWithKey:@"part" ascending:YES] ]];
-    return a;
-}
-
-@end
 
 // Installer sets
 
@@ -485,3 +416,4 @@ static NSString *GMSetKeyPrefix(GMGameFile *f)
 }
 
 @end
+

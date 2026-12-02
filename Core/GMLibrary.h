@@ -19,36 +19,9 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-typedef NS_ENUM(int16_t, GMKind) {
-    GMKindInstaller,
-    GMKindPatch,
-    GMKindExtra,
-};
-
 enum : NSUInteger {
     GMGoneMax = 16,  // files GOG won't name, yet the name index counts as complete
 };
-
-@interface GMGameFile (GMLibrary)
-// Resolved for what GOG lists now: a name, maybe more, not gone.
-@property (nonatomic, readonly) BOOL resolved;
-// What resolving found is still about this version and stated size.
-@property (nonatomic, readonly) BOOL recordCurrent;
-@property (nonatomic, readonly) GMGame *game;
-@property (nonatomic, readonly) BOOL isDLC;
-@end
-
-@interface GMGame (GMLibrary)
-// Products in listing order, the game first; files in listing order.
-@property (nonatomic, readonly) NSArray<GMProduct *> *orderedProducts;
-@property (nonatomic, readonly) NSArray<GMGameFile *> *orderedFiles;
-@property (nonatomic, readonly) NSArray<GMFileSet *> *orderedSets;
-@property (nonatomic, readonly) BOOL marked;  // GOG flagged it updated since its files were last resolved
-@end
-
-@interface GMFileSet (GMLibrary)
-@property (nonatomic, readonly) NSArray<GMGameFile *> *orderedMembers;
-@end
 
 // The listing's "url", the path of a game's store page, or nil unless a
 // plain path.

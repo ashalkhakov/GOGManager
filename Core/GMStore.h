@@ -1,6 +1,6 @@
 // GMStore: the library's store, opened: Model/GOGManager.momd over a
-// SQLite file (FreeCoreData's on GNUstep), migrated lightly as it opens,
-// with contexts for the threads that use it.
+// SQLite file (FreeCoreData's on GNUstep), with contexts for the threads
+// that use it.
 //
 // This is free and unencumbered software released into the public domain.
 

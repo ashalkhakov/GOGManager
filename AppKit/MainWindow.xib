@@ -139,7 +139,7 @@
     <rect key="frame" x="1" y="1" width="358" height="590"/>
     <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
     <subviews>
-      <tableView verticalHuggingPriority="750" allowsExpansionToolTips="YES" columnAutoresizingStyle="firstColumnOnly" columnSelection="NO" allowsMultipleSelection="YES" headerView="gamesTableHeader" alternatingRowBackgroundColors="YES" autosaveColumns="NO" identifier="gamesTable" id="gamesTable">
+      <tableView verticalHuggingPriority="750" allowsExpansionToolTips="YES" columnAutoresizingStyle="firstColumnOnly" columnSelection="NO" allowsMultipleSelection="YES" headerView="gamesTableHeader" alternatingRowBackgroundColors="YES" rowHeight="26" autosaveColumns="NO" identifier="gamesTable" id="gamesTable">
         <rect key="frame" x="0.0" y="0.0" width="358" height="567"/>
         <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
         <size key="intercellSpacing" width="3" height="2"/>
@@ -152,7 +152,7 @@
     <color key="textColor" name="headerTextColor" catalog="System" colorSpace="catalog"/>
     <color key="backgroundColor" name="headerColor" catalog="System" colorSpace="catalog"/>
   </tableHeaderCell>
-  <textFieldCell key="dataCell" lineBreakMode="truncatingTail" selectable="YES" editable="NO" alignment="left" title="Text" id="gamesTabletitleCell">
+  <textFieldCell key="dataCell" lineBreakMode="truncatingTail" selectable="YES" editable="NO" alignment="left" title="Text" customClass="GMIconTitleCell" id="gamesTabletitleCell">
     <font key="font" metaFont="system"/>
     <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
     <color key="backgroundColor" name="controlColor" catalog="System" colorSpace="catalog"/>
@@ -165,7 +165,7 @@
     <color key="textColor" name="headerTextColor" catalog="System" colorSpace="catalog"/>
     <color key="backgroundColor" name="headerColor" catalog="System" colorSpace="catalog"/>
   </tableHeaderCell>
-  <textFieldCell key="dataCell" lineBreakMode="truncatingTail" selectable="YES" editable="NO" alignment="left" title="Text" id="gamesTablestatusCell">
+  <textFieldCell key="dataCell" lineBreakMode="truncatingTail" selectable="YES" editable="NO" alignment="left" title="Text" customClass="GMCenteredCell" id="gamesTablestatusCell">
     <font key="font" metaFont="system"/>
     <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
     <color key="backgroundColor" name="controlColor" catalog="System" colorSpace="catalog"/>
@@ -178,7 +178,7 @@
     <color key="textColor" name="headerTextColor" catalog="System" colorSpace="catalog"/>
     <color key="backgroundColor" name="headerColor" catalog="System" colorSpace="catalog"/>
   </tableHeaderCell>
-  <textFieldCell key="dataCell" lineBreakMode="truncatingTail" selectable="YES" editable="NO" alignment="right" title="Text" id="gamesTablefetchCell">
+  <textFieldCell key="dataCell" lineBreakMode="truncatingTail" selectable="YES" editable="NO" alignment="right" title="Text" customClass="GMCenteredCell" id="gamesTablefetchCell">
     <font key="font" metaFont="system"/>
     <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
     <color key="backgroundColor" name="controlColor" catalog="System" colorSpace="catalog"/>

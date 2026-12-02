@@ -32,53 +32,12 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-typedef NS_ENUM(int16_t, GMCategory) {
-    GMCategoryNone,
-    GMCategoryOK,
-    GMCategoryUnverified,
-    GMCategoryReissue,
-    GMCategoryNewVersion,
-    GMCategoryNew,
-    GMCategoryGalaxy,
-    GMCategoryUnresolved,
-    GMCategorySuspect,
-    GMCategoryPartial,
-    GMCategoryIgnored,
-    GMCategoryListed,
-    GMCategoryElsewhere,
-    GMCategoryCount,
-};
-
-typedef NS_ENUM(int16_t, GMViewKind) {
-    GMViewUpdates,
-    GMViewMissing,
-    GMViewDownloaded,
-    GMViewAll,
-    GMViewOld,
-    GMViewCount,
-};
-
-typedef NS_ENUM(int16_t, GMOldVerdict) {
-    GMOldSuperseded,  // a current installer set for its OS is in place
-    GMOldOnlyCopy,    // none is: the only installer for that OS
-    GMOldMaybe,       // the library isn't fully named: no verdict
-    GMOldReplaced,    // in old/<date>/, where a reissued set was moved
-    GMOldNotOld,      // another game lists it (GMOldElsewhere): not shown
-};
-
-FOUNDATION_EXPORT NSString *GMCategoryName(GMCategory c);
 FOUNDATION_EXPORT NSString *GMViewName(GMViewKind v);
 FOUNDATION_EXPORT NSString *GMOldVerdictName(GMOldVerdict v);
 // How pressing a category is, for a set's or a game's summary.
 FOUNDATION_EXPORT int GMCategoryRank(GMCategory c);
-// What the update action takes: a set in one of these.
-FOUNDATION_EXPORT BOOL GMCategoryUpdating(GMCategory c);
 // A file of one of these is downloaded by an action.
 FOUNDATION_EXPORT BOOL GMCategoryFetchable(GMCategory c);
-// "g:<game id>", "<game id>:<set key>", "<game id>:<folded filename>".
-FOUNDATION_EXPORT NSString *GMIgnoreKeyOfGame(GMGame *game);
-FOUNDATION_EXPORT NSString *GMIgnoreKeyOfSet(GMFileSet *set);
-FOUNDATION_EXPORT NSString *GMIgnoreKeyOfFile(GMGameFile *file);
 
 // What an action would take, over some games.
 @interface GMActionSum : NSObject

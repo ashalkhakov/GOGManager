@@ -397,7 +397,7 @@ GMMillis GMParseHTTPDate(NSString *v)
 int64_t GMRetryAfter(NSString *v, GMMillis now)
 {
     int64_t n = 0;
-    if (GMParseInt(GMTrim(v ?: @""), &n)) return n < 0 ? -1 : n * 1000;
+    if (GMParseInt(GMTrim(v ?: @""), &n)) return n < 0 ? -1 : MIN(n, GMDay / 1000) * 1000;  // bounded before it is multiplied
     GMMillis at = GMParseHTTPDate(v);
     return at < 0 ? -1 : at > now ? at - now : 0;
 }

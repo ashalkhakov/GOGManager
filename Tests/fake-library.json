@@ -32,6 +32,16 @@
     {"id": 1004, "title": "Drowned Choir", "slug": "drowned_choir", "files": [
       {"manualUrl": "/downloads/drowned_choir/en1installer0", "name": "Drowned Choir", "os": "windows", "lang": "English", "version": "1.2",
        "filename": "setup_drowned_choir_1.2.exe", "bytes": 50000, "seed": 11, "gone": true}
+    ]},
+    {"id": 1005, "title": "Glass Orchard", "slug": "glass_orchard", "files": [
+      {"manualUrl": "/downloads/glass_orchard/de1installer0", "name": "Glass Orchard (Part 1 of 2)", "os": "windows", "lang": "Deutsch", "version": "1.1",
+       "filename": "setup_glass_orchard_1.1_(german).exe", "bytes": 70000, "seed": 12},
+      {"manualUrl": "/downloads/glass_orchard/de1installer1", "name": "Glass Orchard (Part 2 of 2)", "os": "windows", "lang": "Deutsch", "version": "1.1",
+       "filename": "glass_orchard_1.1_data.bin", "bytes": 50000, "seed": 14},
+      {"manualUrl": "/downloads/glass_orchard/fr1installer0", "name": "Glass Orchard (Part 1 of 2)", "os": "windows", "lang": "fran\u00e7ais", "version": "1.1",
+       "filename": "setup_glass_orchard_1.1_(french).exe", "bytes": 70000, "seed": 13},
+      {"manualUrl": "/downloads/glass_orchard/fr1installer1", "name": "Glass Orchard (Part 2 of 2)", "os": "windows", "lang": "fran\u00e7ais", "version": "1.1",
+       "filename": "glass_orchard_1.1_data.bin", "bytes": 50000, "seed": 14}
     ]}
   ],
   "ownedExtra": [2001],

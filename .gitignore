@@ -7,3 +7,6 @@ obj/
 *.xcworkspace/xcuserdata/
 *.xcodeproj/project.xcworkspace/
 __pycache__/
+*.bundle/
+*.xctest/
+Model/*.momd/

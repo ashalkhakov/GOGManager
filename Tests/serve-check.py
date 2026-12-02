@@ -103,10 +103,10 @@ try:
     acts = get("Activities?$filter=Kind eq 'sync'")['value']
     check(acts and acts[0]['State'] == 1, 'the sync went well: %s' % (acts and acts[0]['Report']))
     games = get('Games?$orderby=Title')['value']
-    check(len(games) == 4, '%d games' % len(games))
+    check(len(games) == 5, '%d games' % len(games))
     libs = get('Libraries')['value']
     check(libs and libs[0]['Root'] == library, 'the library folder: %s' % libs)
-    check(libs and libs[0]['CountMissing'] == 3, 'three games missing files (the fourth has none GOG serves): %s' % (libs and libs[0]))
+    check(libs and libs[0]['CountMissing'] == 4, 'four games missing files (the fifth has none GOG serves): %s' % (libs and libs[0]))
 
     # Read-only until allowed
     status, body = call('POST', 'Download', {'View': 'missing', 'Games': []})
@@ -131,7 +131,7 @@ try:
                     print('not OK: %s %s cat %s status %s size %s/%s' % (g['Title'], f['Filename'], f['Category'], f['LocalStatus'],
                                                                        f['LocalSize'], f['Bytes']), file=sys.stderr)
     lib = get('Libraries')['value'][0]
-    check(lib['CountMissing'] == 0 and lib['CountDownloaded'] == 3, 'nothing missing, three downloaded: %s' % lib)
+    check(lib['CountMissing'] == 0 and lib['CountDownloaded'] == 4, 'nothing missing, four downloaded: %s' % lib)
 
     # The settings, changed by the app: the view follows
     settings = get('SettingsSet')['value'][0]
@@ -196,7 +196,7 @@ try:
     with open(os.path.join(data, 'actions.log')) as f:
         moves = [json.loads(l) for l in f if '"sort"' in l]
     check(sum(r.get('op') == 'sort' and r.get('state') == 'begin' for r in moves) == 6, 'each move logged: %s' % moves)
-    wait(lambda: get('Libraries')['value'][0]['CountDownloaded'] == 3, 'Kestrel Run downloaded again after the rescan', 30)
+    wait(lambda: get('Libraries')['value'][0]['CountDownloaded'] == 4, 'Kestrel Run downloaded again after the rescan', 30)
 
     check(call('POST', 'ClearDone', {})[1].get('value') == len(items), 'cleared the finished')
     check(call('POST', 'PauseAll', {'Paused': True})[0] in (200, 204) and get('Status()')['value']['Paused'] is True, 'paused')

@@ -149,7 +149,7 @@ static GMOptions *parse(int argc, const char **argv)
     GMOptions *o = _options;
     if (!o.oses && !o.langs && !o.noExtras) return;
     [self store:^{
-        GMSettings *s = GMSettingsIn(self->_context);
+        GMSettings *s = [GMSettings inContext:self->_context];
         if (o.oses) {
             NSArray *oses = [o.oses.lowercaseString componentsSeparatedByString:@","];
             s.osWindows = [oses containsObject:@"windows"];
