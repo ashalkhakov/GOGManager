@@ -38,7 +38,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, copy) NSArray<NSString *> *langs;  // GOG's names; empty: all
 @property (nonatomic) BOOL noExtras;
 + (instancetype)filterOfSettings:(nullable GMSettings *)settings;
-// fallback: the file's game's GMFallbackLanguage under this filter
+// fallback: the file's game's fallbackLanguageFor: this filter's languages
 - (BOOL)wants:(GMGameFile *)file fallback:(nullable NSString *)fallback;
 @end
 
@@ -70,9 +70,5 @@ NS_ASSUME_NONNULL_BEGIN
 - (NSInteger)run;
 
 @end
-
-// The settings, made if there are none yet; likewise the account.
-FOUNDATION_EXPORT GMSettings *GMSettingsIn(NSManagedObjectContext *context);
-FOUNDATION_EXPORT GMAccount *GMAccountIn(NSManagedObjectContext *context);
 
 NS_ASSUME_NONNULL_END

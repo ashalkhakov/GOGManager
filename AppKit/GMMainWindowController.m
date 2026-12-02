@@ -402,7 +402,7 @@ static NSString *GMRefusedMessage(NSString *operation)
     int queued = 0, active = 0;
     int64_t done = 0, total = 0;
     for (GMQueueItem *it in [_connection latest:@"QueueItem"]) {
-        if (it.state == GMItemDone || it.state == GMItemFailed || it.state == GMItemBlocked) continue;
+        if (it.finished || it.state == GMItemFailed || it.state == GMItemBlocked) continue;
         queued++;
         if (it.state == GMItemPaused) continue;
         active++;
@@ -567,20 +567,10 @@ static NSString *GMRefusedMessage(NSString *operation)
     return row >= 0 && row < (NSInteger)_items.count ? _items[row] : nil;
 }
 
-static BOOL GMUnfinished(GMQueueItem *it)
-{
-    return it && it.state != GMItemDone;
-}
-
-static BOOL GMRetryable(GMQueueItem *it)
-{
-    return it && (it.state == GMItemFailed || it.state == GMItemBlocked || it.state == GMItemHeld);
-}
-
 - (BOOL)anyDone
 {
     for (GMQueueItem *it in _items) {
-        if (it.state == GMItemDone) return YES;
+        if (it.finished) return YES;
     }
     return NO;
 }
@@ -614,8 +604,8 @@ static BOOL GMRetryable(GMQueueItem *it)
 
     GMQueueItem *it = [self selectedItem];
     _pauseButton.title = it.state == GMItemPaused ? @"Resume" : @"Pause";
-    _pauseButton.enabled = GMUnfinished(it);
-    _retryButton.enabled = GMRetryable(it);
+    _pauseButton.enabled = it && !it.finished;
+    _retryButton.enabled = it.retryable;
     _removeButton.enabled = it != nil;
     _clearButton.enabled = [self anyDone];
     _pauseAllButton.title = _allPaused ? @"Resume All" : @"Pause All";
@@ -726,7 +716,7 @@ static BOOL GMRetryable(GMQueueItem *it)
     case GMViewAll: n = _folder.countAll; break;
     case GMViewOld: n = _folder.countOld; break;
     case GMPlaceDownloads:
-        for (GMQueueItem *it in [_connection latest:@"QueueItem"]) n += GMUnfinished(it);
+        for (GMQueueItem *it in [_connection latest:@"QueueItem"]) n += !it.finished;
         break;
     default: break;
     }
@@ -1092,13 +1082,13 @@ static BOOL GMRetryable(GMQueueItem *it)
 - (IBAction)pauseItem:(id)sender
 {
     GMQueueItem *it = [self selectedItem];
-    if (GMUnfinished(it)) [self call:@"PauseItem" parameters:@{ @"Item": @(it.itemID), @"Paused": @(it.state != GMItemPaused) }];
+    if (it && !it.finished) [self call:@"PauseItem" parameters:@{ @"Item": @(it.itemID), @"Paused": @(it.state != GMItemPaused) }];
 }
 
 - (IBAction)retryItem:(id)sender
 {
     GMQueueItem *it = [self selectedItem];
-    if (GMRetryable(it)) [self call:@"RetryItem" parameters:@{ @"Item": @(it.itemID) }];
+    if (it.retryable) [self call:@"RetryItem" parameters:@{ @"Item": @(it.itemID) }];
 }
 
 /* A download that has begun loses what it fetched: asked first. */
@@ -1107,7 +1097,7 @@ static BOOL GMRetryable(GMQueueItem *it)
     GMQueueItem *it = [self selectedItem];
     if (!it) return;
     int64_t itemID = it.itemID;
-    if (!GMUnfinished(it) || it.bytesDone <= 0) {
+    if (!it || it.finished || it.bytesDone <= 0) {
         [self call:@"RemoveItem" parameters:@{ @"Item": @(itemID) }];
         return;
     }
@@ -1161,9 +1151,9 @@ static BOOL GMRetryable(GMQueueItem *it)
     }
     if (GMSameSelector(a, @selector(pauseItem:))) {
         item.title = it.state == GMItemPaused ? @"Resume Download" : @"Pause Download";
-        return GMUnfinished(it);
+        return it && !it.finished;
     }
-    if (GMSameSelector(a, @selector(retryItem:))) return GMRetryable(it);
+    if (GMSameSelector(a, @selector(retryItem:))) return it.retryable;
     if (GMSameSelector(a, @selector(removeItem:))) return it != nil;
     if (GMSameSelector(a, @selector(delete:))) return _place == GMPlaceDownloads && it != nil;
     if (GMSameSelector(a, @selector(pauseAll:))) {

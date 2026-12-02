@@ -12,23 +12,6 @@ enum : NSUInteger {
     GMRefresh = 30,    // a sync refreshes one in this many records
 };
 
-static id GMSingleton(NSManagedObjectContext *context, NSString *entity)
-{
-    NSFetchRequest *r = [NSFetchRequest fetchRequestWithEntityName:entity];
-    id found = [context executeFetchRequest:r error:NULL].firstObject;
-    return found ?: [NSEntityDescription insertNewObjectForEntityForName:entity inManagedObjectContext:context];
-}
-
-GMSettings *GMSettingsIn(NSManagedObjectContext *context)
-{
-    return GMSingleton(context, @"Settings");
-}
-
-GMAccount *GMAccountIn(NSManagedObjectContext *context)
-{
-    return GMSingleton(context, @"Account");
-}
-
 @implementation GMFilter
 
 - (instancetype)init
@@ -165,7 +148,7 @@ static BOOL GMMember(NSArray<NSString *> *set, NSString *s)
     __block BOOL names = _names;
     __block NSDate *iconsFetchedAt = nil;
     [self store:^{
-        GMSettings *s = GMSettingsIn(self->_context);
+        GMSettings *s = [GMSettings inContext:self->_context];
         if (!filter) filter = [GMFilter filterOfSettings:s];
         names |= s.nameEveryFile;
         iconsFetchedAt = s.iconsFetchedAt;
@@ -338,7 +321,7 @@ static BOOL GMMember(NSArray<NSString *> *set, NSString *s)
         for (GMGame *g in games) {
             BOOL m = [marked containsObject:@(g.gogID)];
             NSArray<GMGameFile *> *files = g.orderedFiles;
-            NSString *fallback = GMFallbackLanguage(files, filter.langs);
+            NSString *fallback = [g fallbackLanguageFor:filter.langs];
             for (GMGameFile *f in files) {
                 if ([filter wants:f fallback:fallback] && f.resolved && !f.nameOnly && !self->_force && !m) [candidates addObject:f];
             }
@@ -353,7 +336,7 @@ static BOOL GMMember(NSArray<NSString *> *set, NSString *s)
             // A game checked whole: every file, as a marked one
             BOOL m = [marked containsObject:@(g.gogID)] || self->_onlyGames;
             NSArray<GMGameFile *> *files = g.orderedFiles;
-            NSString *fallback = GMFallbackLanguage(files, filter.langs);
+            NSString *fallback = [g fallbackLanguageFor:filter.langs];
             for (GMGameFile *f in files) {
                 GMResolveJob *j = [[GMResolveJob alloc] init];
                 j.file = f.objectID;
@@ -520,7 +503,7 @@ static BOOL GMMember(NSArray<NSString *> *set, NSString *s)
         for (GMGame *g in [[GMLibrary alloc] initWithContext:self->_context].games) {
             if (icons[@(g.gogID)]) g.iconURL = icons[@(g.gogID)];
         }
-        GMSettings *s = GMSettingsIn(self->_context);
+        GMSettings *s = [GMSettings inContext:self->_context];
         if (allIcons && batches && !iconsFailed) s.iconsFetchedAt = nowDate;
         s.lastSyncAt = nowDate;
     }];

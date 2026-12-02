@@ -177,7 +177,7 @@ static void rescan(NSManagedObjectContext *ctx)
         GMLibrary *lib = [[GMLibrary alloc] initWithContext:ctx];
         GMLibraryFolder *folder = [ctx executeFetchRequest:[NSFetchRequest fetchRequestWithEntityName:@"Library"] error:NULL].firstObject;
         [GMScan scanFolder:folder library:lib];
-        [GMView computeForFolder:folder library:lib settings:GMSettingsIn(ctx)];
+        [GMView computeForFolder:folder library:lib settings:[GMSettings inContext:ctx]];
         [ctx save:NULL];
     }];
 }
@@ -600,7 +600,7 @@ static NSDictionary *fakeControl(NSDictionary *what)
     NSManagedObjectContext *ctx = [store newContext];
     __block GMSettings *settings = nil;
     [ctx performBlockAndWait:^{
-        settings = GMSettingsIn(ctx);
+        settings = [GMSettings inContext:ctx];
         settings.languages = @"English";
         [ctx save:NULL];
     }];

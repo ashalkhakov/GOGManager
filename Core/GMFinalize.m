@@ -4,12 +4,6 @@
 #import "GMFinalize.h"
 #import "GMMD5.h"
 
-NSString *GMItemStateName(GMItemState s)
-{
-    static NSString *names[] = { @"queued", @"checking", @"active", @"held", @"staged", @"finalizing", @"done", @"paused", @"failed", @"blocked" };
-    return s >= 0 && s <= GMItemBlocked ? names[s] : @"";
-}
-
 @implementation GMJobMember
 @end
 

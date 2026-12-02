@@ -6,13 +6,6 @@
 #import "GMScan.h"
 #import "GMFinalize.h"
 
-NSString *GMCategoryName(GMCategory c)
-{
-    static NSString *names[] = { @"", @"OK", @"Unverified", @"Reissue", @"New version", @"New", @"In Galaxy", @"Unresolved",
-                                 @"Suspect", @"Partial", @"Ignored", @"Listed elsewhere", @"Another build" };
-    return c >= 0 && c < GMCategoryCount ? names[c] : @"";
-}
-
 NSString *GMViewName(GMViewKind v)
 {
     static NSString *names[] = { @"Updates", @"Missing", @"Downloaded", @"All", @"Old" };
@@ -36,26 +29,6 @@ BOOL GMCategoryFetchable(GMCategory c)
     return c == GMCategoryReissue || c == GMCategoryNewVersion || c == GMCategoryNew || c == GMCategoryPartial;
 }
 
-BOOL GMCategoryUpdating(GMCategory c)
-{
-    return c == GMCategoryReissue || c == GMCategoryNewVersion || c == GMCategoryUnverified || c == GMCategoryPartial;
-}
-
-NSString *GMIgnoreKeyOfGame(GMGame *g)
-{
-    return [NSString stringWithFormat:@"g:%lld", (long long)g.gogID];
-}
-
-NSString *GMIgnoreKeyOfSet(GMFileSet *s)
-{
-    return [NSString stringWithFormat:@"%lld:%@", (long long)s.game.gogID, s.key];
-}
-
-NSString *GMIgnoreKeyOfFile(GMGameFile *f)
-{
-    return [NSString stringWithFormat:@"%lld:%@", (long long)f.game.gogID, GMFold(f.filename ?: @"")];
-}
-
 @implementation GMActionSum
 @end
 
@@ -74,11 +47,6 @@ static BOOL GMMemberFold(NSArray<NSString *> *set, NSString *s)
         if (GMEqualFold(m, s)) return YES;
     }
     return NO;
-}
-
-static BOOL GMPresent(GMGameFile *f)
-{
-    return f.localStatus == GMFileOK || f.localStatus == GMFileSize || f.localStatus == GMFilePartial;
 }
 
 @implementation GMView
@@ -149,14 +117,14 @@ static BOOL GMPresent(GMGameFile *f)
             NSArray<GMGameFile *> *files = g.orderedFiles;
             NSArray<GMFileSet *> *sets = g.orderedSets;
             BOOL shown = !g.hidden || s.showHidden;
-            NSString *fallback = GMFallbackLanguage(files, langs);
-            BOOL gameIgnored = [ignore containsObject:GMIgnoreKeyOfGame(g)];
+            NSString *fallback = [g fallbackLanguageFor:langs];
+            BOOL gameIgnored = [ignore containsObject:g.ignoreKey];
             g.ignored = gameIgnored;
 
             // Wanted files, and their categories before sets are considered
             for (GMGameFile *f in files) {
                 f.wanted = shown && [self kindWanted:f settings:s] && [self langWanted:f langs:langs fallback:fallback];
-                f.ignored = gameIgnored || [ignore containsObject:GMIgnoreKeyOfSet(f.set)] || (f.resolved && [ignore containsObject:GMIgnoreKeyOfFile(f)]);
+                f.ignored = gameIgnored || [ignore containsObject:f.set.ignoreKey] || (f.resolved && [ignore containsObject:f.ignoreKey]);
                 if (!f.wanted) {
                     f.category = GMCategoryNone;
                     continue;
@@ -168,7 +136,7 @@ static BOOL GMPresent(GMGameFile *f)
                     // A partial an unfinished queue item recorded as its own
                     GMFileID partial = { (uint64_t)f.partialVolume, (uint64_t)f.partialIndex, YES };
                     for (GMDownload *d in f.downloads) {
-                        GMRecord *r = d.item.state != GMItemDone ? [GMRecord recordWithJSON:d.record] : nil;
+                        GMRecord *r = !d.item.finished ? d.fileRecord : nil;
                         if (r && (GMSameFileID(r.part, partial) || GMSameFileID(r.staged, partial))) c = GMCategoryPartial;
                     }
                 } else if (c == GMCategoryOK && f.verifiedMD5 && f.md5 && f.verifiedSize == f.localSize &&
@@ -185,12 +153,12 @@ static BOOL GMPresent(GMGameFile *f)
             int32_t updateSets = 0, newSets = 0;
             int64_t updateBytes = 0, newBytes = 0;
             for (GMFileSet *set in sets) {
-                set.ignored = [ignore containsObject:GMIgnoreKeyOfSet(set)];
+                set.ignored = [ignore containsObject:set.ignoreKey];
                 NSArray<GMGameFile *> *members = set.orderedMembers;
                 BOOL reissue = NO, local = NO;
                 for (GMGameFile *f in members) {
                     reissue |= f.category == GMCategoryReissue;
-                    local |= GMPresent(f);
+                    local |= f.present;
                 }
                 // Old installers stand for the game's own product only, so a
                 // missing DLC beside them is still New
@@ -232,7 +200,7 @@ static BOOL GMPresent(GMGameFile *f)
                 if (!f.wanted) continue;
                 GMCategory c = f.category;
                 ncat[c]++;
-                hasLocal |= GMPresent(f);
+                hasLocal |= f.present;
                 if (c == GMCategoryReissue || c == GMCategoryNewVersion) {
                     if (!gogVersion) {
                         gogVersion = f.version;
@@ -247,7 +215,7 @@ static BOOL GMPresent(GMGameFile *f)
                             }
                         }
                         for (GMGameFile *m in f.set.members) {
-                            if (GMPresent(m)) yours = MAX(yours, (int64_t)(m.localModified.timeIntervalSince1970 * 1000));
+                            if (m.present) yours = MAX(yours, (int64_t)(m.localModified.timeIntervalSince1970 * 1000));
                         }
                     }
                 }

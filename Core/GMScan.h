@@ -18,20 +18,6 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-typedef NS_ENUM(int16_t, GMFileStatus) {
-    GMFileUnknown,   // unresolved, or of unknown size: can't tell
-    GMFileOK,        // present with the expected size
-    GMFileMissing,
-    GMFileSize,      // present with another size
-    GMFilePartial,   // a partial download exists in !Temp
-};
-
-typedef NS_ENUM(int16_t, GMOldPlace) {
-    GMOldUnlisted,   // installer-looking, and no game lists it
-    GMOldArchived,   // in old/<date>/, where a reissued set was moved
-    GMOldElsewhere,  // installer-looking, another game lists it: never old
-};
-
 @interface GMScan : NSObject
 
 // Compare library.root with the library; NO if the root can't be listed

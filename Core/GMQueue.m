@@ -93,7 +93,7 @@ static NSString *GMSetIndexKey(int64_t gameID, NSString *key)
     NSString *k = GMSetIndexKey(it.gameID, it.setKey);
     if (!_bySet[k]) _bySet[k] = [NSMutableArray array];
     [_bySet[k] addObject:it];
-    if (it.state == GMItemDone) return;
+    if (it.finished) return;
     NSString *f = GMFold(it.folder ?: @"");
     if (!_byFolder[f]) _byFolder[f] = [NSMutableArray array];
     [_byFolder[f] addObject:it];
@@ -158,26 +158,8 @@ static NSString *GMSetIndexKey(int64_t gameID, NSString *key)
     return [_ctx executeFetchRequest:r error:NULL] ?: @[];
 }
 
-/* QueueItem.shares: item ids, comma-separated. */
-static NSString *GMJoinShares(NSArray<NSNumber *> *ids)
-{
-    return ids.count ? [ids componentsJoinedByString:@","] : nil;
-}
 
-static NSSet<NSNumber *> *GMSplitShares(NSString *shares)
-{
-    NSMutableSet *ids = [NSMutableSet set];
-    for (NSString *s in [shares ?: @"" componentsSeparatedByString:@","]) {
-        long long n = s.longLongValue;
-        if (n > 0) [ids addObject:@(n)];
-    }
-    return ids;
-}
 
-static NSArray<GMDownload *> *GMMembers(GMQueueItem *it)
-{
-    return [it.members.allObjects sortedArrayUsingDescriptors:@[ [NSSortDescriptor sortDescriptorWithKey:@"member" ascending:YES] ]];
-}
 
 - (GMLibraryFolder *)folder
 {
@@ -206,9 +188,9 @@ static NSArray<GMDownload *> *GMMembers(GMQueueItem *it)
         // The game folders its unfinished items may make (decided when they
         // were queued), and the folders they made, removable once empty
         for (GMQueueItem *it in [self items]) {
-            if (it.state != GMItemDone) [_fs allowNewFolder:it.folder];
+            if (!it.finished) [_fs allowNewFolder:it.folder];
             for (GMDownload *d in it.members) {
-                for (NSString *dir in [GMRecord recordWithJSON:d.record].dirs) [_fs rememberCreated:dir];
+                for (NSString *dir in d.fileRecord.dirs) [_fs rememberCreated:dir];
             }
         }
     }
@@ -225,14 +207,14 @@ static NSArray<GMDownload *> *GMMembers(GMQueueItem *it)
     j.planned = it.planned;
     j.plan = it.plan;
     NSMutableArray *ms = [NSMutableArray array];
-    for (GMDownload *d in GMMembers(it)) {
+    for (GMDownload *d in it.orderedMembers) {
         GMJobMember *m = [[GMJobMember alloc] init];
         m.state = d.state;
         m.check = d.check;
         m.adopt = d.adopt;
         m.note = d.note;
         m.kept = d.kept;
-        m.record = [GMRecord recordWithJSON:d.record] ?: [[GMRecord alloc] init];
+        m.record = d.fileRecord;
         [ms addObject:m];
     }
     j.members = ms;
@@ -246,7 +228,7 @@ static NSArray<GMDownload *> *GMMembers(GMQueueItem *it)
     for (GMQueueItem *it in [self items]) {
         if (!GMEqualFold(it.folder, folder)) continue;
         for (GMDownload *d in it.members) {
-            GMRecord *r = [GMRecord recordWithJSON:d.record];
+            GMRecord *r = d.fileRecord;
             if (r.adopted || d.adopt) continue;  // Galaxy's too: they keep the folder held
             if (_jobs[d.objectID] || d == starting) [owned addObject:[@"n:" stringByAppendingString:GMFold([NSString stringWithFormat:@"%@/%@", it.slug, r.file])]];
             if (r.part.ok) [owned addObject:GMFileIDString(r.part)];
@@ -386,14 +368,14 @@ static NSArray<GMDownload *> *GMMembers(GMQueueItem *it)
 - (BOOL)shared:(GMQueueItem *)it
 {
     for (GMQueueItem *o in [self items]) {
-        if (o != it && o.state != GMItemDone && GMEqualFold(o.folder, it.folder)) return YES;
+        if (o != it && !o.finished && GMEqualFold(o.folder, it.folder)) return YES;
     }
     return NO;
 }
 
 - (GMTransfer *)transferOf:(GMDownload *)d item:(GMQueueItem *)it cancel:(GMCancel *)cancel
 {
-    GMRecord *rec = [GMRecord recordWithJSON:d.record] ?: [[GMRecord alloc] init];
+    GMRecord *rec = d.fileRecord;
     GMTransfer *t = [[GMTransfer alloc] initWithRecord:rec gog:_gog fs:[self fs] folder:it.folder slug:it.slug owned:[self ownedIn:it.folder starting:d] cancel:cancel];
     NSManagedObjectID *member = d.objectID;
     __weak GMQueue *weak = self;
@@ -451,19 +433,7 @@ static NSArray<GMDownload *> *GMMembers(GMQueueItem *it)
 
 // Applying outcomes
 
-- (void)block:(GMQueueItem *)it why:(NSString *)why
-{
-    it.state = GMItemBlocked;
-    it.why = why.length ? why : @"needs you";
-}
 
-- (void)hold:(GMQueueItem *)it until:(GMMillis)until why:(NSString *)why
-{
-    if (it.state != GMItemHeld) it.unheld = it.state;
-    it.state = GMItemHeld;
-    it.heldUntil = [NSDate dateWithTimeIntervalSince1970:until / 1000.0];
-    it.why = why;
-}
 
 - (void)fail:(GMDownload *)m why:(NSString *)why
 {
@@ -481,9 +451,9 @@ static NSArray<GMDownload *> *GMMembers(GMQueueItem *it)
                 m.state = GMMemberTodo;
                 m.netFailed = NO;
                 m.note = nil;
-                GMRecord *r = [GMRecord recordWithJSON:m.record];
+                GMRecord *r = m.fileRecord;
                 r.tries = 0;
-                m.record = r.JSON;
+                m.fileRecord = r;
                 any = YES;
             }
         }
@@ -515,13 +485,13 @@ static NSArray<GMDownload *> *GMMembers(GMQueueItem *it)
         _netFails = 0;
         break;
     case GMOutHeld:
-        [self hold:it until:t.record.heldUntil why:t.error];
+        [it holdUntil:t.record.heldUntil why:t.error];
         _netFails = 0;
         break;
-    case GMOutBlocked: [self block:it why:t.error]; break;
-    case GMOutGalaxy: [self hold:it until:GMNow() + GMGalaxyPoll why:t.error]; break;
+    case GMOutBlocked: [it blockWhy:t.error]; break;
+    case GMOutGalaxy: [it holdUntil:GMNow() + GMGalaxyPoll why:t.error]; break;
     case GMOutPresent: it.reconcile = YES; break;
-    case GMOutSpace: [self block:it why:t.error ?: @"not enough free space"]; break;
+    case GMOutSpace: [it blockWhy:t.error ?: @"not enough free space"]; break;
     default:
         if (t.netFailed) {
             _netFails++;
@@ -547,8 +517,8 @@ static NSArray<GMDownload *> *GMMembers(GMQueueItem *it)
         m.state = GMMemberTodo;
         m.note = [NSString stringWithFormat:@"%ld chunk%@ failed the read-back check: fetched again", (long)t.badChunks, t.badChunks == 1 ? @"" : @"s"];
         break;
-    case GMOutBlocked: [self block:it why:t.error]; break;
-    case GMOutGalaxy: [self hold:it until:GMNow() + GMGalaxyPoll why:t.error]; break;
+    case GMOutBlocked: [it blockWhy:t.error]; break;
+    case GMOutGalaxy: [it holdUntil:GMNow() + GMGalaxyPoll why:t.error]; break;
     case GMOutPresent: it.reconcile = YES; break;
     default: [self fail:m why:t.error];
     }
@@ -569,20 +539,20 @@ static NSArray<GMDownload *> *GMMembers(GMQueueItem *it)
     }
     if (out == GMOutGalaxy) {
         m.discard = YES;
-        [self hold:it until:GMNow() + GMGalaxyPoll why:t.error];
+        [it holdUntil:GMNow() + GMGalaxyPoll why:t.error];
         return;
     }
     // Never fetched over what was to go: it waits on the user, and a retry
     // discards first. A removal that failed is called off.
     m.discard = YES;
     it.removing = NO;
-    [self block:it why:[@"could not remove its partial: " stringByAppendingString:t.error ?: @"failed"]];
+    [it blockWhy:[@"could not remove its partial: " stringByAppendingString:t.error ?: @"failed"]];
 }
 
 /* The job's members back into the item's. */
 - (void)take:(GMJobItem *)j into:(GMQueueItem *)it only:(BOOL (^)(GMJobMember *was, GMDownload *m))only
 {
-    NSArray<GMDownload *> *members = GMMembers(it);
+    NSArray<GMDownload *> *members = it.orderedMembers;
     for (NSUInteger k = 0; k < members.count && k < j.members.count; k++) {
         GMDownload *m = members[k];
         GMJobMember *g = j.members[k];
@@ -600,7 +570,7 @@ static NSArray<GMDownload *> *GMMembers(GMQueueItem *it)
 {
     NSManagedObjectID *itemID = it.objectID;
     GMJobItem *j = [self jobItemOf:it];
-    NSArray<NSManagedObjectID *> *memberIDs = [GMMembers(it) valueForKey:@"objectID"];
+    NSArray<NSManagedObjectID *> *memberIDs = [it.orderedMembers valueForKey:@"objectID"];
     // What was to check or adopt, before the job clears it
     NSArray<NSNumber *> *checking = [j.members valueForKey:@"check"], *adopting = [j.members valueForKey:@"adopt"];
     BOOL rmdirs = ![self shared:it];
@@ -648,18 +618,18 @@ static NSArray<GMDownload *> *GMMembers(GMQueueItem *it)
                     return;
                 }
                 [self take:j into:item only:^BOOL(GMJobMember *g, GMDownload *m) {
-                    return [checking[[GMMembers(item) indexOfObject:m]] boolValue];
+                    return [checking[[item.orderedMembers indexOfObject:m]] boolValue];
                 }];
                 item.state = GMItemQueued;
             } else if (kind == GMJobAdopt) {
                 if (stopped) return;
                 if (out == GMItemOutGalaxy) {
-                    [self hold:item until:GMNow() + GMGalaxyPoll why:f.error];
+                    [item holdUntil:GMNow() + GMGalaxyPoll why:f.error];
                 } else if (out != GMItemOutAdopted) {
-                    [self block:item why:f.error ?: @"could not take over Galaxy's partial"];
+                    [item blockWhy:f.error ?: @"could not take over Galaxy's partial"];
                 } else {
                     [self take:j into:item only:^BOOL(GMJobMember *g, GMDownload *m) {
-                        return [adopting[[GMMembers(item) indexOfObject:m]] boolValue];
+                        return [adopting[[item.orderedMembers indexOfObject:m]] boolValue];
                     }];
                     item.state = GMItemQueued;
                 }
@@ -669,7 +639,7 @@ static NSArray<GMDownload *> *GMMembers(GMQueueItem *it)
                 // Stopped, or held: the reconcile runs again (its flag stays)
                 if (stopped) return;
                 if (out == GMItemOutGalaxy || out == GMItemOutHeld) {
-                    [self hold:item until:GMNow() + (out == GMItemOutGalaxy ? GMGalaxyPoll : GMNetProbe) why:f.error];
+                    [item holdUntil:GMNow() + (out == GMItemOutGalaxy ? GMGalaxyPoll : GMNetProbe) why:f.error];
                     return;
                 }
                 item.reconcile = NO;
@@ -689,8 +659,8 @@ static NSArray<GMDownload *> *GMMembers(GMQueueItem *it)
     it.planned = j.planned;
     it.plan = j.plan;
     switch (out) {
-    case GMItemOutGalaxy: [self hold:it until:GMNow() + GMGalaxyPoll why:f.error]; break;
-    case GMItemOutHeld: [self hold:it until:GMNow() + GMNetProbe why:f.error]; break;
+    case GMItemOutGalaxy: [it holdUntil:GMNow() + GMGalaxyPoll why:f.error]; break;
+    case GMItemOutHeld: [it holdUntil:GMNow() + GMNetProbe why:f.error]; break;
     case GMItemOutDone: {
         // Blocked while placing (an item it left files to was removed):
         // placed, and still blocked, so it is added again
@@ -713,27 +683,27 @@ static NSArray<GMDownload *> *GMMembers(GMQueueItem *it)
         break;
     }
     case GMItemOutRecheck: {
-        NSArray<GMDownload *> *members = GMMembers(it);
+        NSArray<GMDownload *> *members = it.orderedMembers;
         for (NSUInteger k = 0; k < members.count && k < j.members.count; k++) {
             GMDownload *m = members[k];
             GMJobMember *g = j.members[k];
             if (!g.changed) continue;
-            GMRecord *r = [GMRecord recordWithJSON:m.record];
+            GMRecord *r = m.fileRecord;
             if (r.adopted) {
-                [self block:it why:@"GOG changed this file since Galaxy began it: its partial is kept for Galaxy"];
+                [it blockWhy:@"GOG changed this file since Galaxy began it: its partial is kept for Galaxy"];
                 continue;
             }
             m.discard = m.state == GMMemberStaged;
             m.state = GMMemberTodo;
             r.bytes = g.record.bytes;
             r.md5 = g.record.md5;
-            m.record = r.JSON;
+            m.fileRecord = r;
             m.note = @"GOG changed this file: fetching the new one";
         }
         if (it.state != GMItemBlocked) it.state = GMItemQueued;
         break;
     }
-    case GMItemOutBlocked: [self block:it why:f.error]; break;
+    case GMItemOutBlocked: [it blockWhy:f.error]; break;
     default:
         it.state = GMItemFailed;
         it.why = f.error ?: @"placing it failed";
@@ -746,7 +716,7 @@ static NSArray<GMDownload *> *GMMembers(GMQueueItem *it)
    (blocked, failed, held, paused, done) decides it. */
 - (void)settle:(GMQueueItem *)it
 {
-    if (it.state == GMItemDone || it.state == GMItemBlocked || it.state == GMItemHeld) return;
+    if (it.finished || it.state == GMItemBlocked || it.state == GMItemHeld) return;
     GMRunning *job = _jobs[it.objectID];
     if (_paused || it.paused) {
         if (!job && ![self memberJobs:it]) it.state = GMItemPaused;
@@ -793,14 +763,14 @@ static NSArray<GMDownload *> *GMMembers(GMQueueItem *it)
         return;
     }
     BOOL left = NO;
-    for (GMDownload *m in GMMembers(it)) {
-        GMRecord *r = [GMRecord recordWithJSON:m.record];
+    for (GMDownload *m in it.orderedMembers) {
+        GMRecord *r = m.fileRecord;
         BOOL own = m.state != GMMemberKeep && m.state != GMMemberPlaced && (r.part.ok || r.statefile.ok || r.staged.ok);
         if (own && r.adopted) {
             // Galaxy's: left for it to finish, with a valid .state
             r.part = r.statefile = r.staged = (GMFileID){ 0, 0, NO };
             r.dirs = r.dirIDs = @[];
-            m.record = r.JSON;
+            m.fileRecord = r;
         } else if (own) {
             left = YES;
             m.discard = YES;
@@ -817,9 +787,9 @@ static NSArray<GMDownload *> *GMMembers(GMQueueItem *it)
     NSMutableArray *made = [NSMutableArray array];
     NSMutableDictionary *ids = [NSMutableDictionary dictionary];
     for (GMQueueItem *o in [self items]) {
-        if (!GMEqualFold(o.folder, it.folder) || o.state != GMItemDone || o.swept) continue;
+        if (!GMEqualFold(o.folder, it.folder) || !o.finished || o.swept) continue;
         for (GMDownload *d in o.members) {
-            GMRecord *r = [GMRecord recordWithJSON:d.record];
+            GMRecord *r = d.fileRecord;
             for (NSUInteger k = 0; k < r.dirs.count; k++) {
                 NSString *dir = r.dirs[k];
                 if ([made containsObject:dir] || GMEqualFold(dir, it.folder)) continue;
@@ -848,7 +818,7 @@ static NSArray<GMDownload *> *GMMembers(GMQueueItem *it)
     GMMillis now = GMNow();
     [self store:^{
         if (![self fs]) return;
-        GMSettings *s = GMSettingsIn(self->_ctx);
+        GMSettings *s = [GMSettings inContext:self->_ctx];
         NSInteger limit = MIN(MAX(s.parallel ?: 3, 1), GMXferMax);
         if (self->_netFails >= GMNetFails) limit = now < self->_netUntil ? 0 : 1;  // one probe at a time
         NSInteger fetching = [self fetching];
@@ -860,7 +830,7 @@ static NSArray<GMDownload *> *GMMembers(GMQueueItem *it)
                 [self removeStep:it];
                 continue;
             }
-            if (self->_jobs[it.objectID] || it.state == GMItemDone || it.state == GMItemFailed || it.state == GMItemBlocked) continue;
+            if (self->_jobs[it.objectID] || it.finished || it.state == GMItemFailed || it.state == GMItemBlocked) continue;
             if (it.state == GMItemHeld) {
                 it.state = GMItemQueued;
                 it.why = nil;
@@ -884,7 +854,7 @@ static NSArray<GMDownload *> *GMMembers(GMQueueItem *it)
                 [self settle:it];
                 continue;
             }
-            for (GMDownload *m in GMMembers(it)) {
+            for (GMDownload *m in it.orderedMembers) {
                 if (fail || self->_jobs[m.objectID]) continue;
                 if (m.discard) {
                     [self startMember:m of:it kind:GMJobDiscard];
@@ -904,7 +874,7 @@ static NSArray<GMDownload *> *GMMembers(GMQueueItem *it)
         // Folders finished items made, once nothing else is at work in
         // their game folder: removed when empty, innermost first
         for (GMQueueItem *it in [self items]) {
-            if (it.state != GMItemDone || it.swept || [self shared:it]) continue;
+            if (!it.finished || it.swept || [self shared:it]) continue;
             [self sweep:it];
         }
         // Progress, from the running transfers
@@ -924,7 +894,7 @@ static NSArray<GMDownload *> *GMMembers(GMQueueItem *it)
                     m.bytesTotal = [p[1] longLongValue];
                 }
                 GMRecord *r = nil;
-                int64_t bytes = m.bytesTotal >= 0 ? m.bytesTotal : (r = [GMRecord recordWithJSON:m.record]).bytes;
+                int64_t bytes = m.bytesTotal >= 0 ? m.bytesTotal : (r = m.fileRecord).bytes;
                 BOOL ready = m.state == GMMemberStaged || m.state == GMMemberKeep || m.state == GMMemberPlaced || m.state == GMMemberDownloaded;
                 done += ready ? MAX(bytes, 0) : p ? m.bytesDone : m.kept;
                 total += MAX(bytes, 0);
@@ -950,7 +920,7 @@ static NSArray<GMDownload *> *GMMembers(GMQueueItem *it)
             NSArray<GMQueueItem *> *items = [self items];
             for (GMQueueItem *it in items) next = MAX(next, it.itemID + 1);
             GMQueueIndex *index = [[GMQueueIndex alloc] initWithItems:items];
-            GMSettings *settings = GMSettingsIn(self->_ctx);
+            GMSettings *settings = [GMSettings inContext:self->_ctx];
             next = MAX(next, settings.nextItemID);
             for (NSManagedObjectID *sid in sets) {
                 GMFileSet *set = (GMFileSet *)[self->_ctx existingObjectWithID:sid error:NULL];
@@ -1028,7 +998,7 @@ static NSArray<GMDownload *> *GMMembers(GMQueueItem *it)
     }
     // The same set already queued
     for (GMQueueItem *it in [index itemsOfGame:g.gogID set:set.key]) {
-        if (it.state == GMItemDone) {
+        if (it.finished) {
             // Placed exactly these files already, and they are still there:
             // the view is older than that. Once they are recycled or changed
             // (or this is another folder) the set may be queued again.
@@ -1038,8 +1008,8 @@ static NSArray<GMDownload *> *GMMembers(GMQueueItem *it)
                 GMGameFile *f = p[@"file"];
                 BOOL found = NO;
                 for (GMDownload *d in it.members) {
-                    GMRecord *r = [GMRecord recordWithJSON:d.record];
-                    if (!GMEqualFold(r.file, f.filename) || r.bytes != f.bytes || !GMEqualFold(r.md5 ?: @"", f.md5 ?: @"")) continue;
+                    if (![d isSameFileAs:f]) continue;
+                    GMRecord *r = d.fileRecord;
                     GMEntry *e = GMStat([[root stringByAppendingPathComponent:it.folder] stringByAppendingPathComponent:r.file]);
                     found = e && !e.isDirectory && !e.isLink && e.size == r.bytes;
                     break;
@@ -1075,11 +1045,11 @@ static NSArray<GMDownload *> *GMMembers(GMQueueItem *it)
         BOOL dup = NO;
         for (GMQueueItem *o in [index unfinishedIn:folder]) {
             for (GMDownload *d in o.members) {
-                GMRecord *r = [GMRecord recordWithJSON:d.record];
+                GMRecord *r = d.fileRecord;
                 if (!GMEqualFold(r.file, f.filename)) continue;
                 if (o.removing) {
                     blocked = [f.filename stringByAppendingString:@" is being removed from the queue: add this again after"];
-                } else if (r.bytes == f.bytes && GMEqualFold(r.md5 ?: @"", f.md5 ?: @"")) {
+                } else if ([d isSameFileAs:f]) {
                     dup = YES;
                     [shares addObject:@(o.itemID)];
                 } else {
@@ -1104,7 +1074,7 @@ static NSArray<GMDownload *> *GMMembers(GMQueueItem *it)
     it.slug = g.slug;
     it.setKey = set.key;
     it.addedAt = [NSDate date];
-    it.shares = GMJoinShares(shares.array);
+    it.sharedWith = shares.set;
     NSInteger checks = 0;
     int32_t k = 0;
     for (NSDictionary *p in keep) {
@@ -1125,7 +1095,7 @@ static NSArray<GMDownload *> *GMMembers(GMQueueItem *it)
         r.url = f.manualURL;
         r.bytes = f.bytes;
         r.md5 = f.md5;
-        d.record = r.JSON;
+        d.fileRecord = r;
         checks += d.check;
         if (!d.check && !blocked) {
             sum.files++;
@@ -1135,7 +1105,7 @@ static NSArray<GMDownload *> *GMMembers(GMQueueItem *it)
     }
     sum.checks += checks;
     if (blocked) {
-        [self block:it why:blocked];
+        [it blockWhy:blocked];
         sum.blocked++;
     } else {
         it.state = checks ? GMItemChecking : GMItemQueued;
@@ -1184,7 +1154,7 @@ static NSArray<GMDownload *> *GMMembers(GMQueueItem *it)
     dispatch_sync(_q, ^{
         [self store:^{
             GMQueueItem *it = [self itemWithID:itemID];
-            if (!it || it.state == GMItemDone) return;
+            if (!it || it.finished) return;
             it.paused = on;
             if (on) {
                 [self stopJobsOf:it];
@@ -1207,7 +1177,7 @@ static NSArray<GMDownload *> *GMMembers(GMQueueItem *it)
             GMQueueItem *it = [self itemWithID:itemID];
             if (!it) return;
             why = nil;
-            if (it.state == GMItemDone) {
+            if (it.finished) {
                 [self->_ctx deleteObject:it];
             } else {
                 it.removing = YES;
@@ -1226,9 +1196,9 @@ static NSArray<GMDownload *> *GMMembers(GMQueueItem *it)
 - (void)blockSharersOf:(GMQueueItem *)gone
 {
     for (GMQueueItem *o in [self items]) {
-        if (o == gone || o.removing || o.state == GMItemDone || ![GMSplitShares(o.shares) containsObject:@(gone.itemID)]) continue;
+        if (o == gone || o.removing || o.finished || ![o.sharedWith containsObject:@(gone.itemID)]) continue;
         if (!_jobs[o.objectID] || _jobs[o.objectID].kind != GMJobFinalize) [self stopJobsOf:o];
-        [self block:o why:[NSString stringWithFormat:@"item %lld was fetching some of its files and was removed: remove this and add it again",
+        [o blockWhy:[NSString stringWithFormat:@"item %lld was fetching some of its files and was removed: remove this and add it again",
                                                      (long long)gone.itemID]];
     }
 }
@@ -1245,10 +1215,10 @@ static NSArray<GMDownload *> *GMMembers(GMQueueItem *it)
                     m.state = GMMemberTodo;
                     m.note = nil;
                     m.netFailed = NO;
-                    GMRecord *r = [GMRecord recordWithJSON:m.record];
+                    GMRecord *r = m.fileRecord;
                     r.tries = r.rounds = 0;
                     r.heldUntil = 0;
-                    m.record = r.JSON;
+                    m.fileRecord = r;
                 }
             }
             it.state = GMItemQueued;
@@ -1269,7 +1239,7 @@ static NSArray<GMDownload *> *GMMembers(GMQueueItem *it)
     dispatch_sync(_q, ^{
         [self store:^{
             for (GMQueueItem *it in [self items]) {
-                if (it.state == GMItemDone) {
+                if (it.finished) {
                     [self->_ctx deleteObject:it];
                     n++;
                 }

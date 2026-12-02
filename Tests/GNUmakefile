@@ -28,6 +28,10 @@ GMCoreTests_INCLUDE_DIRS = -I../Core
 GMCoreTests_OBJCFLAGS = -fobjc-arc -fblocks -fobjc-runtime=gnustep-2.0 -fconstant-string-class=NSConstantString \
 	-fobjc-exceptions -Wall -Wno-unused-parameter
 GMCoreTests_OBJC_LIBS += $(GM_CORE_LIBS) -lXCTest
+# The model's classes' generated properties (FreeCoreData's momc)
+GMCoreTests_XCDATAMODELD_FILES = ../Model/GOGManager.xcdatamodeld
+GMCoreTests_COREDATA_CODEGEN = yes
+include $(GNUSTEP_MAKEFILES)/coredata-model.make
 
 -include GNUmakefile.preamble
 include $(GNUSTEP_MAKEFILES)/bundle.make

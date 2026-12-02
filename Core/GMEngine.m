@@ -71,7 +71,7 @@ enum : NSUInteger { GMLogMax = 64 * 1024 };  // characters of an activity's repo
 - (void)account:(GMToken *)token problem:(NSString *)problem
 {
     [self store:^{
-        GMAccount *a = GMAccountIn(self->_ctx);
+        GMAccount *a = [GMAccount inContext:self->_ctx];
         a.signedIn = token != nil;
         a.userID = token.userID;
         a.expiresAt = token ? [NSDate dateWithTimeIntervalSince1970:token.expires / 1000.0] : nil;
@@ -92,7 +92,7 @@ enum : NSUInteger { GMLogMax = 64 * 1024 };  // characters of an activity's repo
             f.writable = NO;
             f.rootVolume = f.rootIndex = -1;
         }
-        GMSettingsIn(self->_ctx);
+        [GMSettings inContext:self->_ctx];
         // An activity a crash left running
         NSFetchRequest *r = [NSFetchRequest fetchRequestWithEntityName:@"Activity"];
         r.predicate = [NSPredicate predicateWithFormat:@"state == %@", @(GMActivityRunning)];
@@ -155,7 +155,7 @@ enum : NSUInteger { GMLogMax = 64 * 1024 };  // characters of an activity's repo
     __block int32_t every = 0;
     __block NSDate *last = nil;
     [self store:^{
-        GMSettings *s = GMSettingsIn(self->_ctx);
+        GMSettings *s = [GMSettings inContext:self->_ctx];
         every = s.syncEvery;
         last = s.lastSyncAt;
     }];
@@ -283,7 +283,7 @@ static int GMBusy;
         // Then, if asked, everything the views would update or add
         __block BOOL after = NO;
         [self store:^{
-            after = GMSettingsIn(self->_ctx).downloadAfterSync;
+            after = [GMSettings inContext:self->_ctx].downloadAfterSync;
         }];
         if (after && failed >= 0) {
             [self downloadView:GMViewUpdates games:@[]];
@@ -319,7 +319,7 @@ static int GMBusy;
             return;
         }
         ok = [GMScan scanFolder:f library:lib];
-        [GMView computeForFolder:f library:lib settings:GMSettingsIn(c)];
+        [GMView computeForFolder:f library:lib settings:[GMSettings inContext:c]];
         NSError *e = nil;
         if (![c save:&e]) said = [@"could not save the scan: " stringByAppendingString:GMSaveFailure(e)];
         else said = ok ? [NSString stringWithFormat:@"%@: %d to update, %d missing, %d downloaded, %d old", f.root, f.countUpdates, f.countMissing,
@@ -382,7 +382,7 @@ static int GMBusy;
                     GMLibrary *lib = [[GMLibrary alloc] initWithContext:c];
                     if (!f.root.length) return;
                     [GMScan scanFolder:f library:lib];
-                    [GMView computeForFolder:f library:lib settings:GMSettingsIn(c)];
+                    [GMView computeForFolder:f library:lib settings:[GMSettings inContext:c]];
                     [c save:NULL];
                 }];
                 self->_lastScanMS = GMNow() - began;
@@ -402,7 +402,7 @@ static int GMBusy;
             [self fresh:^(NSManagedObjectContext *c) {
                 GMLibraryFolder *f = [c executeFetchRequest:[NSFetchRequest fetchRequestWithEntityName:@"Library"] error:NULL].firstObject;
                 if (!f) return;
-                [GMView computeForFolder:f library:[[GMLibrary alloc] initWithContext:c] settings:GMSettingsIn(c)];
+                [GMView computeForFolder:f library:[[GMLibrary alloc] initWithContext:c] settings:[GMSettings inContext:c]];
                 [c save:NULL];
             }];
         });

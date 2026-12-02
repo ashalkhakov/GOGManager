@@ -22,8 +22,12 @@ its JSON-file cache and queue.json, which the store replaces.
                that runs syncs, scans and downloads on queues.
     Model/     GOGManager.xcdatamodeld: the one model of the library, the
                folder, the settings and the downloads. A change is a new
-               version (.xccurrentversion), so stores migrate as they open;
-               Scripts/model-classes.py then writes Core/GMModel.
+               version (.xccurrentversion), so stores migrate as they open.
+               Each entity is Category/Extension: momc generates its
+               stored properties as the build goes (Xcode's, FreeCoreData's
+               coredata-model.make), and its class, with its rules (what a
+               file, a set or a queue item is and may do), is Core's
+               (Core/GMGame.m, GMQueueItem.m, ...; GMModel.h names them).
     Server/    gogmanager-server: the store served by ODataKit
                (HTTPServerKit), the engine running beside it, its
                operations as OData actions; sign-in optional (JWT, as

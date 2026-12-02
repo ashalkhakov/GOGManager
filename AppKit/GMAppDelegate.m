@@ -370,7 +370,7 @@ static void GMExpect(BOOL ok, NSString *what)
                  GMLibraryFolder *f = [self->_connection all:@"Library"].firstObject;
                  NSArray *items = [self->_connection all:@"QueueItem"];
                  for (GMQueueItem *it in items) {
-                     if (it.state != GMItemDone) return NO;
+                     if (!it.finished) return NO;
                  }
                  return items.count && f.countMissing == 0;
              } seconds:180],

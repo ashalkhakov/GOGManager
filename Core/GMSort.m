@@ -226,7 +226,7 @@ static BOOL GMLeftAlone(GMEntry *e)
             [self say:[NSString stringWithFormat:@"moved %lu file%@ into game folders%@", (unsigned long)moved, moved == 1 ? @"" : @"s",
                                                  failed ? [NSString stringWithFormat:@", %lu failed", (unsigned long)failed] : @""]];
             [GMScan scanFolder:f library:lib];
-            [GMView computeForFolder:f library:lib settings:GMSettingsIn(c)];
+            [GMView computeForFolder:f library:lib settings:[GMSettings inContext:c]];
             [c save:NULL];
         }
     }];

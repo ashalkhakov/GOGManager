@@ -44,13 +44,6 @@ NSString *GMRecycleStatusName(GMRecycleStatus s)
     if (_log) _log(line);
 }
 
-/* An old file's path from the root, as it is on disk. */
-static NSString *GMOldPath(GMOldFile *o)
-{
-    NSString *dir = o.folder.length ? o.folder : o.game.folderName;
-    return o.sub.length ? [NSString stringWithFormat:@"%@/%@/%@", dir, o.sub, o.name] : [NSString stringWithFormat:@"%@/%@", dir, o.name];
-}
-
 /* A path the user gave, from the root: '/' separated, the root stripped
    if it was given in full. */
 static NSString *GMRelative(NSString *root, NSString *path)
@@ -71,7 +64,7 @@ static NSString *GMRelative(NSString *root, NSString *path)
     NSManagedObjectContext *c = [_store newContext];
     [c performBlockAndWait:^{
         for (GMOldFile *o in [c executeFetchRequest:[NSFetchRequest fetchRequestWithEntityName:@"OldFile"] error:NULL]) {
-            if (o.verdict != GMOldNotOld) [paths addObject:GMOldPath(o)];
+            if (o.verdict != GMOldNotOld) [paths addObject:o.path];
         }
     }];
     return [paths sortedArrayUsingSelector:@selector(compare:)];
@@ -82,8 +75,8 @@ static NSDictionary *GMOldFilesByPath(NSManagedObjectContext *c)
 {
     NSMutableDictionary *exact = [NSMutableDictionary dictionary], *folded = [NSMutableDictionary dictionary];
     for (GMOldFile *o in [c executeFetchRequest:[NSFetchRequest fetchRequestWithEntityName:@"OldFile"] error:NULL]) {
-        exact[GMOldPath(o)] = o;
-        folded[GMFold(GMOldPath(o))] = o;
+        exact[o.path] = o;
+        folded[GMFold(o.path)] = o;
     }
     return @{ @"exact": exact, @"folded": folded };
 }
@@ -132,7 +125,7 @@ static GMOldFile *GMOldFileAt(NSDictionary *byPath, NSString *rel)
         GMLibraryFolder *f = [c executeFetchRequest:[NSFetchRequest fetchRequestWithEntityName:@"Library"] error:NULL].firstObject;
         GMLibrary *lib = [[GMLibrary alloc] initWithContext:c];
         [GMScan scanFolder:f library:lib];
-        [GMView computeForFolder:f library:lib settings:GMSettingsIn(c)];
+        [GMView computeForFolder:f library:lib settings:[GMSettings inContext:c]];
         [c save:NULL];
         NSMutableArray *allow = nil;
         if (f.limited) {
@@ -148,11 +141,11 @@ static GMOldFile *GMOldFileAt(NSDictionary *byPath, NSString *rel)
         for (NSString *p in paths) {
             NSString *rel = GMRelative(f.root, p);
             GMOldFile *o = GMOldFileAt(byPath, rel);
-            NSString *key = o ? GMOldPath(o) : GMFold(rel);  // once each
+            NSString *key = o ? o.path : GMFold(rel);  // once each
             if ([seen containsObject:key]) continue;
             [seen addObject:key];
             GMRecycleFile *r = [[GMRecycleFile alloc] init];
-            r.path = o ? GMOldPath(o) : rel;
+            r.path = o ? o.path : rel;
             r.title = o.game.title;
             r.size = o.size;
             NSNumber *gid = o.game ? @(o.game.gogID) : nil;
@@ -195,7 +188,7 @@ static GMOldFile *GMOldFileAt(NSDictionary *byPath, NSString *rel)
         GMLibraryFolder *f = [c executeFetchRequest:[NSFetchRequest fetchRequestWithEntityName:@"Library"] error:NULL].firstObject;
         GMLibrary *lib = [[GMLibrary alloc] initWithContext:c];
         [GMScan scanFolder:f library:lib];
-        [GMView computeForFolder:f library:lib settings:GMSettingsIn(c)];
+        [GMView computeForFolder:f library:lib settings:[GMSettings inContext:c]];
         [c save:NULL];
     }];
     return plan;

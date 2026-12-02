@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <model type="com.apple.IDECoreDataModeler.DataModel" documentVersion="1.0" lastSavedToolsVersion="22758" systemVersion="23F79" minimumToolsVersion="Automatic" sourceLanguage="Objective-C" userDefinedModelVersionIdentifier="2">
     <!-- The library: what the account owns, as GOG lists it (sync). -->
-    <entity name="Game" representedClassName="GMGame" syncable="YES">
+    <entity name="Game" representedClassName="GMGame" syncable="YES" codeGenerationType="category">
         <attribute name="id" optional="YES" attributeType="String">
             <userInfo>
                 <entry key="OData.key" value="YES"/>
@@ -55,7 +55,7 @@
         </userInfo>
     </entity>
     <!-- The game itself (first) or one of its DLCs: their files all go in the game's folder. -->
-    <entity name="Product" representedClassName="GMProduct" syncable="YES">
+    <entity name="Product" representedClassName="GMProduct" syncable="YES" codeGenerationType="category">
         <attribute name="id" optional="YES" attributeType="String">
             <userInfo>
                 <entry key="OData.key" value="YES"/>
@@ -72,7 +72,7 @@
         </userInfo>
     </entity>
     <!-- One downloadable file: an installer part, a patch or an extra. -->
-    <entity name="GameFile" representedClassName="GMGameFile" syncable="YES">
+    <entity name="GameFile" representedClassName="GMGameFile" syncable="YES" codeGenerationType="category">
         <attribute name="id" optional="YES" attributeType="String">
             <userInfo>
                 <entry key="OData.key" value="YES"/>
@@ -132,7 +132,7 @@
         </userInfo>
     </entity>
     <!-- Files that go together: an installer with its parts, a multi-part patch or extra, or one file. -->
-    <entity name="FileSet" representedClassName="GMFileSet" syncable="YES">
+    <entity name="FileSet" representedClassName="GMFileSet" syncable="YES" codeGenerationType="category">
         <attribute name="id" optional="YES" attributeType="String">
             <userInfo>
                 <entry key="OData.key" value="YES"/>
@@ -152,7 +152,7 @@
         </userInfo>
     </entity>
     <!-- A checksum XML GOG served, kept by its file's MD5, never replaced. -->
-    <entity name="Checksum" representedClassName="GMChecksumRecord" syncable="YES">
+    <entity name="Checksum" representedClassName="GMChecksumRecord" syncable="YES" codeGenerationType="category">
         <attribute name="id" optional="YES" attributeType="String">
             <userInfo>
                 <entry key="OData.key" value="YES"/>
@@ -170,7 +170,7 @@
         </userInfo>
     </entity>
     <!-- A product id the account owns, from user/data/games: known once its games' details were refetched. -->
-    <entity name="OwnedProduct" representedClassName="GMOwnedProduct" syncable="YES">
+    <entity name="OwnedProduct" representedClassName="GMOwnedProduct" syncable="YES" codeGenerationType="category">
         <attribute name="id" optional="YES" attributeType="String">
             <userInfo>
                 <entry key="OData.key" value="YES"/>
@@ -188,7 +188,7 @@
         </userInfo>
     </entity>
     <!-- The installers folder and what may change in it. -->
-    <entity name="Library" representedClassName="GMLibraryFolder" syncable="YES">
+    <entity name="Library" representedClassName="GMLibraryFolder" syncable="YES" codeGenerationType="category">
         <attribute name="id" optional="YES" attributeType="String">
             <userInfo>
                 <entry key="OData.key" value="YES"/>
@@ -215,7 +215,7 @@
         </userInfo>
     </entity>
     <!-- A folder confirmed as a game's, though not named after its slug. -->
-    <entity name="Alias" representedClassName="GMAlias" syncable="YES">
+    <entity name="Alias" representedClassName="GMAlias" syncable="YES" codeGenerationType="category">
         <attribute name="id" optional="YES" attributeType="String">
             <userInfo>
                 <entry key="OData.key" value="YES"/>
@@ -229,7 +229,7 @@
         </userInfo>
     </entity>
     <!-- A folder matching no game, and the game its files suggest. -->
-    <entity name="StrayFolder" representedClassName="GMStrayFolder" syncable="YES">
+    <entity name="StrayFolder" representedClassName="GMStrayFolder" syncable="YES" codeGenerationType="category">
         <attribute name="id" optional="YES" attributeType="String">
             <userInfo>
                 <entry key="OData.key" value="YES"/>
@@ -243,7 +243,7 @@
         </userInfo>
     </entity>
     <!-- An installer-looking file GOG no longer lists, or one archived in old/<date>/. -->
-    <entity name="OldFile" representedClassName="GMOldFile" syncable="YES">
+    <entity name="OldFile" representedClassName="GMOldFile" syncable="YES" codeGenerationType="category">
         <attribute name="id" optional="YES" attributeType="String">
             <userInfo>
                 <entry key="OData.key" value="YES"/>
@@ -266,7 +266,7 @@
         </userInfo>
     </entity>
     <!-- What the views show, and how the server works: one of it. -->
-    <entity name="Settings" representedClassName="GMSettings" syncable="YES">
+    <entity name="Settings" representedClassName="GMSettings" syncable="YES" codeGenerationType="category">
         <attribute name="id" optional="YES" attributeType="String">
             <userInfo>
                 <entry key="OData.key" value="YES"/>
@@ -298,7 +298,7 @@
         </userInfo>
     </entity>
     <!-- Who the server is signed in to GOG as: the token itself stays in the server's data folder, never here. -->
-    <entity name="Account" representedClassName="GMAccount" syncable="YES">
+    <entity name="Account" representedClassName="GMAccount" syncable="YES" codeGenerationType="category">
         <attribute name="id" optional="YES" attributeType="String">
             <userInfo>
                 <entry key="OData.key" value="YES"/>
@@ -313,7 +313,7 @@
         </userInfo>
     </entity>
     <!-- A user's mark: "g:<game id>", "<game id>:<set key>" or "<game id>:<folded filename>". -->
-    <entity name="Ignore" representedClassName="GMIgnore" syncable="YES">
+    <entity name="Ignore" representedClassName="GMIgnore" syncable="YES" codeGenerationType="category">
         <attribute name="id" optional="YES" attributeType="String">
             <userInfo>
                 <entry key="OData.key" value="YES"/>
@@ -330,7 +330,7 @@
         </userInfo>
     </entity>
     <!-- An installer set (or one file) of one game in the download queue: its members are its files. -->
-    <entity name="QueueItem" representedClassName="GMQueueItem" syncable="YES">
+    <entity name="QueueItem" representedClassName="GMQueueItem" syncable="YES" codeGenerationType="category">
         <attribute name="id" optional="YES" attributeType="String">
             <userInfo>
                 <entry key="OData.key" value="YES"/>
@@ -369,7 +369,7 @@
         </userInfo>
     </entity>
     <!-- A file of a queue item, and its durable record (GMRecord, JSON). -->
-    <entity name="Download" representedClassName="GMDownload" syncable="YES">
+    <entity name="Download" representedClassName="GMDownload" syncable="YES" codeGenerationType="category">
         <attribute name="id" optional="YES" attributeType="String">
             <userInfo>
                 <entry key="OData.key" value="YES"/>
@@ -396,7 +396,7 @@
         </userInfo>
     </entity>
     <!-- A sync, scan, verify or download run, and what it said. -->
-    <entity name="Activity" representedClassName="GMActivity" syncable="YES">
+    <entity name="Activity" representedClassName="GMActivity" syncable="YES" codeGenerationType="category">
         <attribute name="id" optional="YES" attributeType="String">
             <userInfo>
                 <entry key="OData.key" value="YES"/>
