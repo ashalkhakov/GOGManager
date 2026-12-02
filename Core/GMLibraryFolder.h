@@ -1,4 +1,4 @@
-// GMLibraryFolder: The installers folder and what may change in it. Its
+// GMLibraryFolder: the installers folder and what may change in it. Its
 // stored properties are generated from the model
 // (GMLibraryFolder+CoreDataProperties.h); its rules are here.
 //

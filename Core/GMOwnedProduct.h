@@ -1,4 +1,4 @@
-// GMOwnedProduct: A product id the account owns, from user/data/games:
+// GMOwnedProduct: a product id the account owns, from user/data/games:
 // known once its games' details were refetched. Its stored properties are
 // generated from the model (GMOwnedProduct+CoreDataProperties.h); its
 // rules are here.

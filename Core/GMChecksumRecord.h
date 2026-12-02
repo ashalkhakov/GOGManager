@@ -1,4 +1,4 @@
-// GMChecksumRecord: A checksum XML GOG served, kept by its file's MD5,
+// GMChecksumRecord: a checksum XML GOG served, kept by its file's MD5,
 // never replaced. Its stored properties are generated from the model
 // (GMChecksumRecord+CoreDataProperties.h); its rules are here.
 //

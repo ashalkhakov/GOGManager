@@ -1,4 +1,4 @@
-// GMOldFile: An installer-looking file GOG no longer lists, or one
+// GMOldFile: an installer-looking file GOG no longer lists, or one
 // archived in old/<date>/. Its stored properties are generated from the
 // model (GMOldFile+CoreDataProperties.h); its rules are here.
 //

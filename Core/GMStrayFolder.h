@@ -1,4 +1,4 @@
-// GMStrayFolder: A folder matching no game, and the game its files
+// GMStrayFolder: a folder matching no game, and the game its files
 // suggest. Its stored properties are generated from the model
 // (GMStrayFolder+CoreDataProperties.h); its rules are here.
 //

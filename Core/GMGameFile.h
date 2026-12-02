@@ -1,4 +1,4 @@
-// GMGameFile: One downloadable file: an installer part, a patch or an
+// GMGameFile: one downloadable file: an installer part, a patch or an
 // extra. Its stored properties are generated from the model
 // (GMGameFile+CoreDataProperties.h); its rules are here.
 //

@@ -1,4 +1,4 @@
-// GMIgnore: A user's mark: "g:<game id>", "<game id>:<set key>" or "<game
+// GMIgnore: a user's mark: "g:<game id>", "<game id>:<set key>" or "<game
 // id>:<folded filename>". Its stored properties are generated from the
 // model (GMIgnore+CoreDataProperties.h); its rules are here.
 //

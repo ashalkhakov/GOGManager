@@ -1,4 +1,4 @@
-// GMAccount: Who the server is signed in to GOG as: the token itself stays
+// GMAccount: who the server is signed in to GOG as: the token itself stays
 // in the server's data folder, never here. Its stored properties are
 // generated from the model (GMAccount+CoreDataProperties.h); its rules are
 // here.

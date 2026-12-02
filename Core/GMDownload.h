@@ -1,25 +1,5 @@
-// GMDownload: The items fetching files this one left to them (the same
-// file at the same name, fetched once): their ids, comma-separated. -->
-// <attribute name="shares" optional="YES" attributeType="String"/>
-// <attribute name="reconcile" attributeType="Boolean"
-// defaultValueString="NO" usesScalarValueType="YES"/> <attribute
-// name="swept" attributeType="Boolean" defaultValueString="NO"
-// usesScalarValueType="YES"/> <attribute name="unheld"
-// attributeType="Integer 16" defaultValueString="0"
-// usesScalarValueType="YES"/> <attribute name="bytesDone"
-// attributeType="Integer 64" defaultValueString="0"
-// usesScalarValueType="YES"/> <attribute name="bytesTotal"
-// attributeType="Integer 64" defaultValueString="0"
-// usesScalarValueType="YES"/> <attribute name="rate"
-// attributeType="Integer 64" defaultValueString="0"
-// usesScalarValueType="YES"/> <relationship name="members" optional="YES"
-// toMany="YES" deletionRule="Cascade" destinationEntity="Download"
-// inverseName="item" inverseEntity="Download"/> <uniquenessConstraints>
-// <uniquenessConstraint> <constraint value="itemID"/>
-// </uniquenessConstraint> </uniquenessConstraints> <userInfo> <entry
-// key="OData.entitySet" value="QueueItems"/> </userInfo> </entity> <!-- A
-// file of a queue item, and its durable record (GMRecord, JSON). Its
-// stored properties are generated from the model
+// GMDownload: a file of a queue item, and its durable record (GMRecord,
+// JSON). Its stored properties are generated from the model
 // (GMDownload+CoreDataProperties.h); its rules are here.
 //
 // This is free and unencumbered software released into the public domain.

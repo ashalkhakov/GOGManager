@@ -1,4 +1,4 @@
-// GMAlias: A folder confirmed as a game's, though not named after its
+// GMAlias: a folder confirmed as a game's, though not named after its
 // slug. Its stored properties are generated from the model
 // (GMAlias+CoreDataProperties.h); its rules are here.
 //

@@ -1,5 +1,5 @@
-// GMGame: The library: what the account owns, as GOG lists it (sync). Its
-// stored properties are generated from the model
+// GMGame: a game the account owns, as GOG lists it (the library, by sync).
+// Its stored properties are generated from the model
 // (GMGame+CoreDataProperties.h); its rules are here.
 //
 // This is free and unencumbered software released into the public domain.

@@ -1,4 +1,4 @@
-// GMSettings: What the views show, and how the server works: one of it.
+// GMSettings: what the views show, and how the server works: one of it.
 // Its stored properties are generated from the model
 // (GMSettings+CoreDataProperties.h); its rules are here.
 //
