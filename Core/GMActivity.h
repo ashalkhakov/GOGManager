@@ -1,6 +1,4 @@
-// GMActivity: a sync, scan, verify or download run, and what it said. Its
-// stored properties are generated from the model
-// (GMActivity+CoreDataProperties.h); its rules are here.
+// GMActivity: a sync, scan, verify or download run, and what it said.
 //
 // This is free and unencumbered software released into the public domain.
 

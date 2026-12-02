@@ -1,6 +1,5 @@
 // GMDownload: a file of a queue item, and its durable record (GMRecord,
-// JSON). Its stored properties are generated from the model
-// (GMDownload+CoreDataProperties.h); its rules are here.
+// JSON).
 //
 // This is free and unencumbered software released into the public domain.
 

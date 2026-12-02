@@ -1,6 +1,5 @@
 // GMQueueItem: an installer set (or one file) of one game in the download
-// queue: its members are its files. Its stored properties are generated
-// from the model (GMQueueItem+CoreDataProperties.h); its rules are here.
+// queue: its members are its files.
 //
 // This is free and unencumbered software released into the public domain.
 

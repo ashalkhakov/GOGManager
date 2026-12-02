@@ -1,7 +1,5 @@
 // GMAccount: who the server is signed in to GOG as: the token itself stays
-// in the server's data folder, never here. Its stored properties are
-// generated from the model (GMAccount+CoreDataProperties.h); its rules are
-// here.
+// in the server's data folder, never here.
 //
 // This is free and unencumbered software released into the public domain.
 

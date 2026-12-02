@@ -1,6 +1,5 @@
 // GMFileSet: files that go together: an installer with its parts, a multi-
-// part patch or extra, or one file. Its stored properties are generated
-// from the model (GMFileSet+CoreDataProperties.h); its rules are here.
+// part patch or extra, or one file.
 //
 // This is free and unencumbered software released into the public domain.
 

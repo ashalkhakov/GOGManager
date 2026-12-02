@@ -1,6 +1,5 @@
 // GMOldFile: an installer-looking file GOG no longer lists, or one
-// archived in old/<date>/. Its stored properties are generated from the
-// model (GMOldFile+CoreDataProperties.h); its rules are here.
+// archived in old/<date>/.
 //
 // This is free and unencumbered software released into the public domain.
 
