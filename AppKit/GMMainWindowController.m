@@ -939,17 +939,46 @@ static NSString *GMRefusedMessage(NSString *operation)
         [self upgradeAll:sender];
         return;
     }
-    [self call:@"Download" parameters:@{ @"View": self.selectedView == GMViewUpdates ? @"updates" : @"missing", @"Games": @[] }];
+    [self download:@[] views:@[ self.selectedView == GMViewUpdates ? @"updates" : @"missing" ] answers:@[]];
 }
 
 - (IBAction)updateAll:(id)sender
 {
-    [self call:@"Download" parameters:@{ @"View": @"updates", @"Games": @[] }];
+    [self download:@[] views:@[ @"updates" ] answers:@[]];
 }
 
 - (IBAction)downloadMissing:(id)sender
 {
-    [self call:@"Download" parameters:@{ @"View": @"missing", @"Games": @[] }];
+    [self download:@[] views:@[ @"missing" ] answers:@[]];
+}
+
+/* The games' downloads queued by the server, one view after another; when
+   none of them had anything to queue, the user is told so. */
+- (void)download:(NSArray *)games views:(NSArray<NSString *> *)views answers:(NSArray<NSString *> *)answers
+{
+    if (!views.count) {
+        [self readGamesSoon];
+        if ([[NSSet setWithArray:answers] isEqual:[NSSet setWithObject:@"nothing to download"]]) {
+            NSAlert *alert = [[NSAlert alloc] init];
+            alert.messageText = @"Nothing to download";
+            alert.informativeText = games.count ? @"The selected games have no missing installers and no updates."
+                                                : @"No game in this view has anything to download.";
+            [alert beginSheetModalForWindow:self.window completionHandler:nil];
+        }
+        return;
+    }
+    [_connection call:@"Download"
+           parameters:@{ @"View": views[0], @"Games": games }
+                 done:^(id result, NSString *problem) {
+                     if (problem) {
+                         [self refused:@"Download" problem:problem];
+                         [self readGamesSoon];
+                         return;
+                     }
+                     [self download:games
+                              views:[views subarrayWithRange:NSMakeRange(1, views.count - 1)]
+                            answers:[answers arrayByAddingObject:[result isKindOfClass:[NSString class]] ? result : @""]];
+                 }];
 }
 
 - (IBAction)downloadSelected:(id)sender
@@ -968,8 +997,11 @@ static NSString *GMRefusedMessage(NSString *operation)
     }
     NSMutableArray *ids = [NSMutableArray array];
     for (GMGame *g in [self selectedGames]) [ids addObject:@(g.gogID)];
-    NSString *view = self.selectedView == GMViewMissing ? @"missing" : @"updates";
-    [self call:@"Download" parameters:@{ @"View": view, @"Games": ids }];
+    // A game's updates and missing installers, except in the view of one
+    NSInteger view = self.selectedView;
+    [self download:ids
+             views:view == GMViewUpdates ? @[ @"updates" ] : view == GMViewMissing ? @[ @"missing" ] : @[ @"updates", @"missing" ]
+           answers:@[]];
 }
 
 - (IBAction)ignore:(id)sender

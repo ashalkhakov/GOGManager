@@ -292,18 +292,20 @@ static NSString *GMScriptValue(NSString *script, NSString *name)
     return nil;
 }
 
-// GOG's own layout: the app's contents in the scripts' payload, which its
+// GOG's own layout: the game in the scripts' payload, which its
 // postinstall moves into <folder>/<gog_bundle_name> (a DLC's into the
-// game's app), then runs support/*.sh with --install-path, in name order.
+// game's), then runs support/*.sh with --install-path, in name order. A
+// bundle name that is an app's is the app in the game's folder; any other
+// is the game's folder itself.
 - (BOOL)unpackGOGScripts:(NSString *)scripts into:(NSString *)dir problem:(NSString **)problem
 {
     NSString *post = [NSString stringWithContentsOfFile:[scripts stringByAppendingPathComponent:@"postinstall"] encoding:NSUTF8StringEncoding error:NULL];
     NSString *bundle = GMScriptValue(post ?: @"", @"gog_bundle_name");
-    if (!bundle.length || !GMSafeName(bundle) || ![bundle hasSuffix:@".app"]) {
-        *problem = @"its package names no app to install";
+    if (!bundle.length || !GMSafeName(bundle)) {
+        *problem = @"its package names no place to install to";
         return NO;
     }
-    NSString *dest = [dir stringByAppendingPathComponent:bundle];
+    NSString *dest = [bundle hasSuffix:@".app"] ? [dir stringByAppendingPathComponent:bundle] : dir;
     if (!GMMerge([scripts stringByAppendingPathComponent:@"payload"], dest, problem)) return NO;
     NSString *support = [scripts stringByAppendingPathComponent:@"support"];
     NSFileManager *fm = [NSFileManager defaultManager];

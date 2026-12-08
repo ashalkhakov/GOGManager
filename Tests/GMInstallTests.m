@@ -626,30 +626,35 @@ static NSData *GMFakeShellInstaller(NSString *dir)
     }];
 }
 
-/* GOG's own package: no payload, the app's contents in the scripts'
-   payload, its postinstall naming the bundle, a support script run with
-   --install-path. */
+/* GOG's own package: no payload, the game in the scripts' payload, its
+   postinstall naming where it goes (an app bundle, or the game's folder),
+   a support script run with --install-path. */
 - (void)testGOGPackageTask
+{
+    [self checkGOGPackage:@"Nine.app" game:9 title:@"Nine" payload:@[ @"Contents/MacOS/Nine", @"Extras/Manual.pdf" ] into:@"Nine/Nine.app" program:@"Nine/Nine.app"];
+    [self checkGOGPackage:@"Ten" game:10 title:@"Ten" payload:@[ @"Ten EX.app/Contents/MacOS/Ten", @"game.kpf" ] into:@"Ten" program:@"Ten/Ten EX.app"];
+}
+
+- (void)checkGOGPackage:(NSString *)bundle game:(int64_t)gid title:(NSString *)title payload:(NSArray<NSString *> *)payload into:(NSString *)into program:(NSString *)program
 {
     GMFakeLibrary *lib = [GMFakeLibrary library];
     if (!lib) return;
     NSString *root = GMInstallTemp(@"gp");
     NSString *scripts = [root stringByAppendingPathComponent:@"scripts"];
-    GMWrite([scripts stringByAppendingPathComponent:@"payload/Contents/MacOS/Nine"], @"#!/bin/sh\n");
-    GMWrite([scripts stringByAppendingPathComponent:@"payload/Extras/Manual.pdf"], @"manual");
+    for (NSString *f in payload) GMWrite([[scripts stringByAppendingPathComponent:@"payload"] stringByAppendingPathComponent:f], f);
     GMWrite([scripts stringByAppendingPathComponent:@"postinstall"],
-            @"#!/bin/bash\n# www.gog.com\ngog_bundle_name=\"Nine.app\"\ngog_installer_type=\"game\"\nexit 1\n");
-    GMWrite([scripts stringByAppendingPathComponent:@"support/fix.sh"], @"echo \"$1\" > \"${1#--install-path=}/Contents/fixed\"\n");
+            [NSString stringWithFormat:@"#!/bin/bash\n# www.gog.com\ngog_bundle_name=\"%@\"\ngog_installer_type=\"game\"\nexit 1\n", bundle]);
+    GMWrite([scripts stringByAppendingPathComponent:@"support/fix.sh"], @"echo \"$1\" > \"${1#--install-path=}/fixed\"\n");
     chmod([scripts stringByAppendingPathComponent:@"postinstall"].fileSystemRepresentation, 0755);
-    NSString *pkg = [root stringByAppendingPathComponent:@"nine.pkg"];
+    NSString *pkg = [root stringByAppendingPathComponent:@"game.pkg"];
     NSString *out = nil;
     NSArray *args = @[ @"--nopayload", @"--scripts", scripts, @"--install-location", @"/Applications", @"--identifier", @"com.gog.pkg-installer", @"--version", @"0", pkg ];
     int built = [GMProcess tool:@"/usr/bin/pkgbuild" arguments:args output:&out];
     XCTAssertEqual(built, 0, @"%@", out);
     NSURL *record = [NSURL fileURLWithPath:[root stringByAppendingPathComponent:@"installs.json"]];
     [lib.context performBlockAndWait:^{
-        GMGame *g = [lib gameWithID:9 title:@"Nine" slug:@"nine"];
-        [lib setOf:g.orderedProducts[0] os:@"mac" language:@"English" version:@"1" files:@[ @"nine.pkg" ] content:@[ [NSData dataWithContentsOfFile:pkg] ]];
+        GMGame *g = [lib gameWithID:gid title:title slug:title.lowercaseString];
+        [lib setOf:g.orderedProducts[0] os:@"mac" language:@"English" version:@"1" files:@[ @"game.pkg" ] content:@[ [NSData dataWithContentsOfFile:pkg] ]];
         GMInstallRequest *q = [[GMInstallRequest alloc] init];
         q.os = @"mac";
         q.game = g;
@@ -662,15 +667,14 @@ static NSData *GMFakeShellInstaller(NSString *dir)
         t.logsFolder = [root stringByAppendingString:@"/logs"];
         XCTAssertTrue([t prepareVerifying:YES], @"%@", p.refusal);
         [t run];
-        XCTAssertEqual(t.done, 1, @"%@", p.steps[0].note);
-        NSString *app = [root stringByAppendingString:@"/Apps/Nine/Nine.app"];
+        XCTAssertEqual(t.done, 1, @"%@: %@", bundle, p.steps[0].note);
+        NSString *dest = [[root stringByAppendingString:@"/Apps"] stringByAppendingPathComponent:into];
         NSFileManager *fm = [NSFileManager defaultManager];
-        XCTAssertTrue([fm fileExistsAtPath:[app stringByAppendingPathComponent:@"Contents/MacOS/Nine"]]);
-        XCTAssertTrue([fm fileExistsAtPath:[app stringByAppendingPathComponent:@"Extras/Manual.pdf"]]);
-        NSString *fixed = [NSString stringWithContentsOfFile:[app stringByAppendingPathComponent:@"Contents/fixed"] encoding:NSUTF8StringEncoding error:NULL];
-        XCTAssertEqualObjects(GMTrim(fixed ?: @""), [@"--install-path=" stringByAppendingString:app]);
-        GMInstalled *in = [read() installedWithID:9];
-        XCTAssertEqualObjects([in programFor:nil].path, app);
+        for (NSString *f in payload) XCTAssertTrue([fm fileExistsAtPath:[dest stringByAppendingPathComponent:f]], @"%@: %@", bundle, f);
+        NSString *fixed = [NSString stringWithContentsOfFile:[dest stringByAppendingPathComponent:@"fixed"] encoding:NSUTF8StringEncoding error:NULL];
+        XCTAssertEqualObjects(GMTrim(fixed ?: @""), [@"--install-path=" stringByAppendingString:dest]);
+        GMInstalled *in = [read() installedWithID:gid];
+        XCTAssertEqualObjects([in programFor:nil].path, [[root stringByAppendingString:@"/Apps"] stringByAppendingPathComponent:program]);
     }];
 }
 #endif
