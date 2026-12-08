@@ -280,8 +280,52 @@ static NSArray<GMProgram *> *GMUnpackedPrograms(NSString *dir, NSString *title)
     return ok;
 }
 
+// A shell script's value of name, set as name="value" on a line of its own.
+static NSString *GMScriptValue(NSString *script, NSString *name)
+{
+    NSString *start = [name stringByAppendingString:@"=\""];
+    for (NSString *line in [script componentsSeparatedByString:@"\n"]) {
+        NSString *l = GMTrim(line);
+        if (![l hasPrefix:start] || ![l hasSuffix:@"\""] || l.length <= start.length) continue;
+        return [l substringWithRange:NSMakeRange(start.length, l.length - start.length - 1)];
+    }
+    return nil;
+}
+
+// GOG's own layout: the app's contents in the scripts' payload, which its
+// postinstall moves into <folder>/<gog_bundle_name> (a DLC's into the
+// game's app), then runs support/*.sh with --install-path, in name order.
+- (BOOL)unpackGOGScripts:(NSString *)scripts into:(NSString *)dir problem:(NSString **)problem
+{
+    NSString *post = [NSString stringWithContentsOfFile:[scripts stringByAppendingPathComponent:@"postinstall"] encoding:NSUTF8StringEncoding error:NULL];
+    NSString *bundle = GMScriptValue(post ?: @"", @"gog_bundle_name");
+    if (!bundle.length || !GMSafeName(bundle) || ![bundle hasSuffix:@".app"]) {
+        *problem = @"its package names no app to install";
+        return NO;
+    }
+    NSString *dest = [dir stringByAppendingPathComponent:bundle];
+    if (!GMMerge([scripts stringByAppendingPathComponent:@"payload"], dest, problem)) return NO;
+    NSString *support = [scripts stringByAppendingPathComponent:@"support"];
+    NSFileManager *fm = [NSFileManager defaultManager];
+    NSMutableArray *found = [NSMutableArray array];
+    for (NSString *name in [fm contentsOfDirectoryAtPath:support error:NULL])
+        if ([name hasSuffix:@".sh"]) [found addObject:[support stringByAppendingPathComponent:name]];
+    [found sortUsingSelector:@selector(compare:)];
+    for (NSString *script in found) {
+        int64_t code = 0;
+        BOOL detached = NO;
+        NSString *why = nil;
+        NSString *args = [NSString stringWithFormat:@"\"%@\" \"--install-path=%@\"", script, dest];
+        if (![GMProcess run:@"/bin/bash" arguments:args in:scripts exitCode:&code detached:&detached stop:nil problem:&why] || code != 0) {
+            *problem = [NSString stringWithFormat:@"its script %@ failed (%@)", script.lastPathComponent, why ?: [NSString stringWithFormat:@"exit %lld", (long long)code]];
+            return NO;
+        }
+    }
+    return YES;
+}
+
 // A macOS installer package's payloads, each copied where it installs:
-// /Applications is the game's folder.
+// /Applications is the game's folder; or GOG's own layout.
 - (BOOL)unpackPackage:(GMInstallStep *)st task:(GMInstallTask *)t problem:(NSString **)problem
 {
     NSString *tmp = GMUnique(t.workFolder, @"pkg");
@@ -292,14 +336,22 @@ static NSArray<GMProgram *> *GMUnpackedPrograms(NSString *dir, NSString *title)
     }
     NSFileManager *fm = [NSFileManager defaultManager];
     NSMutableArray *components = [NSMutableArray array];
-    if (GMIsDirectory([tmp stringByAppendingPathComponent:@"Payload"])) [components addObject:tmp];
+    BOOL (^holds)(NSString *) = ^BOOL(NSString *c) {
+        return GMIsDirectory([c stringByAppendingPathComponent:@"Payload"]) || GMIsDirectory([c stringByAppendingPathComponent:@"Scripts/payload"]);
+    };
+    if (holds(tmp)) [components addObject:tmp];
     for (NSString *name in [fm contentsOfDirectoryAtPath:tmp error:NULL]) {
         NSString *c = [tmp stringByAppendingPathComponent:name];
-        if ([name hasSuffix:@".pkg"] && GMIsDirectory([c stringByAppendingPathComponent:@"Payload"])) [components addObject:c];
+        if ([name hasSuffix:@".pkg"] && holds(c)) [components addObject:c];
     }
     BOOL ok = components.count > 0;
     if (!ok) *problem = @"its package holds nothing to install";
     for (NSString *c in components) {
+        if (!GMIsDirectory([c stringByAppendingPathComponent:@"Payload"])) {
+            ok = [self unpackGOGScripts:[c stringByAppendingPathComponent:@"Scripts"] into:st.dir problem:problem];
+            if (!ok) break;
+            continue;
+        }
         NSString *info = [NSString stringWithContentsOfFile:[c stringByAppendingPathComponent:@"PackageInfo"] encoding:NSUTF8StringEncoding error:NULL];
         NSRange tag = [info ?: @"" rangeOfString:@"<pkg-info"];
         NSString *where = tag.location != NSNotFound ? GMXMLAttr([info substringFromIndex:tag.location], @"install-location") : nil;

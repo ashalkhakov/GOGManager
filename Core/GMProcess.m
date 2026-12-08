@@ -138,9 +138,18 @@ static NSString *GMFromWide(const wchar_t *w, DWORD n)
 
 + (NSString *)toolNamed:(NSString *)name
 {
+#ifdef _WIN32
+    NSString *path = [[NSProcessInfo processInfo] environment][@"PATH"] ?: @"";
+    NSArray *dirs = [path componentsSeparatedByString:@";"];
+    NSString *file = [name stringByAppendingPathExtension:@"exe"];
+#else
     NSString *path = [[NSProcessInfo processInfo] environment][@"PATH"] ?: @"/usr/bin:/bin";
-    for (NSString *dir in [path componentsSeparatedByString:@":"]) {
-        NSString *p = [dir stringByAppendingPathComponent:name];
+    NSArray *dirs = [path componentsSeparatedByString:@":"];
+    NSString *file = name;
+#endif
+    for (NSString *dir in dirs) {
+        if (!dir.length) continue;
+        NSString *p = [dir stringByAppendingPathComponent:file];
         if ([[NSFileManager defaultManager] isExecutableFileAtPath:p]) return p;
     }
     return nil;
