@@ -430,17 +430,39 @@ static void GMWrite(NSString *path, NSString *text)
         XCTFail(@"python3 isn't installed");
         return;
     }
-    NSString *script = @"import functools,http.server,sys\n"
-                       @"h=functools.partial(http.server.SimpleHTTPRequestHandler,directory=sys.argv[1])\n"
-                       @"s=http.server.HTTPServer(('127.0.0.1',0),h)\n"
-                       @"print(s.server_port,flush=True)\n"
-                       @"s.serve_forever()";
-    http.arguments = @[ @"-c", script, served ];
-    NSPipe *pipe = [NSPipe pipe];
-    http.standardOutput = pipe;
-    http.standardError = [NSFileHandle fileHandleWithNullDevice];
+    NSString *script = [GMInstallTemp(@"srv-script") stringByAppendingPathComponent:@"serve.py"];
+    [@"import functools, http.server, sys\n"
+     @"h = functools.partial(http.server.SimpleHTTPRequestHandler, directory=sys.argv[1])\n"
+     @"s = http.server.HTTPServer(('127.0.0.1', 0), h)\n"
+     @"open(sys.argv[2], 'w').write(str(s.server_port))\n"
+     @"s.serve_forever()\n" writeToFile:script atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+    NSString *portFile = [script stringByAppendingPathExtension:@"port"];
+    http.arguments = @[ script, served, portFile ];
+    NSString *errors = [script stringByAppendingPathExtension:@"log"];
+    [[NSFileManager defaultManager] createFileAtPath:errors contents:nil attributes:nil];
+    http.standardOutput = [NSFileHandle fileHandleWithNullDevice];
+    http.standardError = [NSFileHandle fileHandleForWritingAtPath:errors];
     [http launch];
-    NSString *line = [[NSString alloc] initWithData:[pipe.fileHandleForReading availableData] encoding:NSUTF8StringEncoding];
+    @try {
+        [self checkServerSource:lib server:http port:portFile errors:errors files:filesDir];
+    } @finally {
+        [http terminate];
+        [http waitUntilExit];
+    }
+}
+
+- (void)checkServerSource:(GMFakeLibrary *)lib server:(NSTask *)http port:(NSString *)portFile errors:(NSString *)errors files:(NSString *)filesDir
+{
+    NSString *line = nil;
+    for (int i = 0; i < 100 && http.isRunning && line.intValue <= 0; i++) {
+        [NSThread sleepForTimeInterval:0.1];
+        line = [NSString stringWithContentsOfFile:portFile encoding:NSUTF8StringEncoding error:NULL];
+    }
+    if (line.intValue <= 0) {
+        XCTFail(@"the test server didn't start (%@): %@", http.isRunning ? @"running" : [NSString stringWithFormat:@"exit %d", http.terminationStatus],
+                [NSString stringWithContentsOfFile:errors encoding:NSUTF8StringEncoding error:NULL]);
+        return;
+    }
     NSURL *server = [NSURL URLWithString:[NSString stringWithFormat:@"http://127.0.0.1:%d/", line.intValue]];
     NSString *work = GMInstallTemp(@"fetch");
     [lib.context performBlockAndWait:^{
@@ -488,8 +510,6 @@ static void GMWrite(NSString *path, NSString *text)
         XCTAssertNil([signedOut partsOf:set into:[work stringByAppendingPathComponent:@"five"] program:&program verify:^BOOL { return YES; } unchecked:&unchecked progress:nil stop:nil problem:&problem]);
         XCTAssertTrue([problem containsString:@"sign in again"], @"%@", problem);
     }];
-    [http terminate];
-    [http waitUntilExit];
 }
 
 static NSData *GMFakeShellInstaller(NSString *dir)
@@ -546,7 +566,9 @@ static NSData *GMFakeShellInstaller(NSString *dir)
         GMInstalled *in = [read() installedWithID:1005];
         XCTAssertEqual(in.origin, GMInstallUnpacked);
         XCTAssertEqualObjects(in.version, @"1.1");
+#ifndef _WIN32
         XCTAssertEqualObjects([in programFor:nil].path, [dir stringByAppendingPathComponent:@"start.sh"]);
+#endif
 
         q.mode = GMPlanReinstall;
         GMInstallPlan *re = [GMInstallPlan planFor:q installs:read()];

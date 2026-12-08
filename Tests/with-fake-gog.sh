@@ -11,6 +11,7 @@ out=$(mktemp)
 python3 "$here/fake-gog.py" ${GM_FAKE_LIBRARY:+--library "$GM_FAKE_LIBRARY"} > "$out" 2>&1 &
 fake=$!
 trap 'kill $fake 2>/dev/null; wait $fake 2>/dev/null || true; rm -f "$out"' EXIT
+trap 'exit 143' HUP INT TERM
 for _ in $(seq 1 50); do
   port=$(sed -n 's/^port //p' "$out")
   [ -n "$port" ] && break
