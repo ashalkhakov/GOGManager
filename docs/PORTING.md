@@ -81,7 +81,10 @@ Ported from magog d148757.
   every machine shows where a game is installed.
 - Off Windows, a game installs only from a native installer, unpacked:
   Linux's `.sh`, macOS's `.pkg` and `.dmg`. On Linux, a game with only
-  Windows installers can be handed to Lutris instead.
+  Windows installers can be handed to Lutris instead: its community
+  installer for GOG's, found by the GOG id as Lutris's own GOG service
+  finds games, with GOGManager's installers in the files it asks for; else
+  a Wine prefix running GOG's setups.
 
 ## Not ported (yet)
 

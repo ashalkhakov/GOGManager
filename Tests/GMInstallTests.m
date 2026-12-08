@@ -8,6 +8,7 @@
 #import "GMInstallPlan.h"
 #import "GMInstallTask.h"
 #import "GMProcess.h"
+#import "GMLutris.h"
 #import "GMMD5.h"
 
 static NSString *GMInstallTemp(NSString *name)
@@ -417,6 +418,28 @@ static void GMWrite(NSString *path, NSString *text)
 }
 
 // A GOG Linux installer as it is built: a script with a zip behind it.
+- (void)testLutrisGOGInstaller
+{
+    NSDictionary *steam = @{ @"version": @"Steam", @"runner": @"steam", @"game_slug": @"aitd", @"script": @{ @"game": @{ @"appid": @1 } } };
+    NSDictionary *linux = @{ @"version": @"GOG", @"runner": @"linux", @"game_slug": @"aitd", @"script": @{ @"files": @[ @{ @"goginstaller": @"N/A:Please select the GOG.com Linux installer" } ] } };
+    NSDictionary *gog = @{ @"version": @"GOG", @"runner": @"dosbox", @"game_slug": @"alone-in-the-dark-1", @"slug": @"alone-in-the-dark-1-gog",
+                           @"script": @{ @"files": @[ @{ @"gogsetup": @"N/A:Please select the GOG installer" }, @{ @"script": @"https://example.org/clean.sh" } ],
+                                         @"installer": @[ @{ @"extract": @{ @"file": @"gogsetup" } } ] } };
+    NSArray *files = @[ @"/home/a/.cache/GOGManager/w/setup_aitd.exe" ];
+    NSDictionary *chosen = [GMLutris GOGInstaller:@[ steam, linux, gog ] files:files];
+    XCTAssertEqualObjects(chosen[@"slug"], @"alone-in-the-dark-1-gog");
+    XCTAssertEqualObjects(chosen[@"script"][@"files"], (@[ @{ @"gogsetup": files[0] }, @{ @"script": @"https://example.org/clean.sh" } ]));
+    XCTAssertEqualObjects(chosen[@"script"][@"installer"], gog[@"script"][@"installer"]);
+    XCTAssertEqualObjects([GMLutris gameSlugOf:chosen], @"alone-in-the-dark-1");
+    XCTAssertNil([GMLutris GOGInstaller:@[ gog ] files:[files arrayByAddingObject:@"/home/a/w/setup_aitd-1.bin"]], @"a part left over");
+    NSArray *notForUs = @[ steam, linux ];
+    XCTAssertNil([GMLutris GOGInstaller:notForUs files:files]);
+    NSDictionary *parts = @{ @"version": @"GOG version", @"game_slug": @"g", @"script": @{ @"files": @[ @{ @"exe": @"N/A:Select the setup" }, @{ @"bin": @{ @"url": @"N/A:Select the .bin", @"filename": @"setup-1.bin" } } ] } };
+    NSArray *two = @[ @"/w/setup.exe", @"/w/setup-1.bin" ];
+    NSDictionary *filled = [GMLutris GOGInstaller:@[ parts ] files:two];
+    XCTAssertEqualObjects(filled[@"script"][@"files"], (@[ @{ @"exe": two[0] }, @{ @"bin": @{ @"url": two[1], @"filename": @"setup-1.bin" } } ]));
+}
+
 - (void)testHostEnvironment
 {
     NSDictionary *plain = @{ @"PATH": @"/usr/bin", @"LD_LIBRARY_PATH": @"/opt/lib", @"HOME": @"/home/a" };

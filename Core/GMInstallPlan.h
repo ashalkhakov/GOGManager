@@ -127,6 +127,7 @@ FOUNDATION_EXPORT NSString *GMExitCode(int64_t code);
 @property (nonatomic, copy, nullable) NSString *note;  // why it failed, or what it registered as
 @property (nonatomic) BOOL window;   // a setup run with its window
 @property (nonatomic) BOOL stopped;  // a setup that stopped, unattended, at its license page
+@property (nonatomic, copy, nullable) NSString *lutrisSlug;  // the game's in Lutris, once it installed it
 // What it is, in a line: its title, language, version, and its parts'
 // size (an uninstall's estimate).
 @property (nonatomic, readonly) NSString *line;

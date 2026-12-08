@@ -86,7 +86,7 @@ static NSString *GMModeWord(GMPlanMode mode, BOOL ing)
     if (unpacked && !un) {
         [lines addObject:@"• Each installer is unpacked into the game’s folder: nothing of it runs."];
     }
-    if (lutris) [lines addObject:@"• Lutris installs it in a Wine prefix of its own, from the installer handed to it, and plays it."];
+    if (lutris) [lines addObject:@"• Lutris installs it with its community installer for GOG’s when lutris.net has one, else in a Wine prefix of its own, from the installer handed to it; click Install in Lutris’s window. Lutris plays it."];
     if (plan.warning.length) [lines addObject:plan.warning];
     return lines;
 }

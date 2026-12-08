@@ -13,7 +13,7 @@ out again.
 |---|---|
 | **Information holder** knows facts and answers questions about them | the model's objects (`Model/GOGManager.xcdatamodeld`, classes in `Core/`): `GMGame`, `GMFileSet`, `GMGameFile`, `GMQueueItem`, `GMSettings`, `GMInstall`; and this machine's `GMInstalled`, `GMMachine` |
 | **Structurer** keeps objects and the links between them | `GMStore`, `GMLibrary`, `GMLibraryFolder`, `GMInstalls`, `GMConnection` (the app's) |
-| **Service provider** does one kind of work on request | `GMGOG`, `GMHTTP`, `GMSession`, `GMTransfer`, `GMSafeFS`, `GMScan`, `GMMD5`, `GMChecksum`, `GMProcess`, `GMRegistry`, `GMServerSource` |
+| **Service provider** does one kind of work on request | `GMGOG`, `GMHTTP`, `GMSession`, `GMTransfer`, `GMSafeFS`, `GMScan`, `GMMD5`, `GMChecksum`, `GMProcess`, `GMRegistry`, `GMServerSource`, `GMLutris` |
 | **Coordinator** runs a process by asking others, deciding little | `GMEngine`, `GMSync`, `GMQueue`, `GMFinalize`, `GMRecycle`, `GMSort`, `GMInstallTask`, `GMInstaller`, the server's actions (`GMServerActions`) |
 | **Controller** decides how a screen answers the user | `GMAppDelegate`, `GMMainWindowController`, `GMPreferencesController`, `GMGOGSignInController`, `GMInstallSheetController`; the command line (`Tool/GMTool.m`) |
 | **Interfacer** turns objects into what a person sees, and back | `GMIconTitleCell`, `GMIconCache`, the XIBs (`Scripts/xibgen.py`) |
@@ -112,7 +112,15 @@ out again.
   runs the steps one at a time, each judged by the registrations it leaves,
   the rest skipped after one that didn't succeed.
 - **Collaborates with:** `GMInstallPlan`, `GMInstallSource`
-  (`GMServerSource`), `GMProcess`, `GMInstalls`.
+  (`GMServerSource`), `GMProcess`, `GMInstalls`, `GMLutris`.
+
+### Lutris (`GMLutris`)
+- **Knows:** how Lutris takes a GOG game: lutris.net's installers for the
+  game's GOG id, and which of them is for GOG's installers with files to
+  select that GOGManager's fill; else GOGManager's own Wine script.
+- **Does:** fills such an installer's files with the installers fetched;
+  finds where Lutris installed a game.
+- **Collaborates with:** `GMHTTP`, `GMProcess`.
 
 ### Server source (`GMServerSource`)
 - **Does:** fetches a file from the server's `/files/<id>` with the app's

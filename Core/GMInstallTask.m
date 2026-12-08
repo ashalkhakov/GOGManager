@@ -7,6 +7,7 @@
 #import "GMScan.h"
 #import "GMBase.h"
 #import "GMLanguages.h"
+#import "GMLutris.h"
 
 static BOOL GMIsDirectory(NSString *path)
 {
@@ -422,51 +423,10 @@ static NSString *GMWorkRoot(void)
 #endif
 }
 
-// Lutris's name of a game GOGManager hands it.
-static NSString *GMLutrisSlug(GMGame *g)
-{
-    return [NSString stringWithFormat:@"gog-%@-gogmanager", g.slug.length ? g.slug : [NSString stringWithFormat:@"%lld", (long long)g.gogID]];
-}
-
-static NSString *GMYAMLQuoted(NSString *s)
-{
-    return [NSString stringWithFormat:@"'%@'", [s stringByReplacingOccurrencesOfString:@"'" withString:@"''"]];
-}
-
-// A Lutris installer: a Wine prefix of its own, each setup run into C:\GOG
-// Games\<name>, and a launcher that starts GOG's "Launch" shortcut there.
-- (NSString *)lutrisScriptFor:(GMInstallTask *)t steps:(NSArray<GMInstallStep *> *)steps
-{
-    GMGame *g = t.plan.game;
-    NSString *name = GMInstallName(g.title, g.slug);
-    NSString *winDir = [NSString stringWithFormat:@"C:\\GOG Games\\%@", name];
-    NSMutableString *y = [NSMutableString string];
-    [y appendFormat:@"name: %@\ngame_slug: %@\nslug: %@\nversion: GOGManager\nrunner: wine\nscript:\n", GMYAMLQuoted(g.title), GMYAMLQuoted(GMLutrisSlug(g)), GMYAMLQuoted(GMLutrisSlug(g))];
-    [y appendString:@"  game:\n    exe: drive_c/gogmanager-play.bat\n    prefix: $GAMEDIR\n  installer:\n"];
-    [y appendString:@"  - task:\n      name: create_prefix\n      prefix: $GAMEDIR\n"];
-    for (GMInstallStep *st in steps) {
-        NSString *args = [NSString stringWithFormat:@"/SP- /SILENT /SUPPRESSMSGBOXES /NORESTART /NOCLOSEAPPLICATIONS /DIR=\"%@\"%@", winDir,
-                                                    st.inno.length ? [@" /LANG=" stringByAppendingString:st.inno] : @""];
-        [y appendFormat:@"  - task:\n      name: wineexec\n      prefix: $GAMEDIR\n      executable: %@\n      args: %@\n", GMYAMLQuoted(st.program), GMYAMLQuoted(args)];
-    }
-    NSString *bat = [NSString stringWithFormat:@"@echo off\\r\\ncd /d \"%@\"\\r\\nfor %%%%f in (\"Launch *.lnk\") do (start \"\" \"%%%%f\" & goto :eof)\\r\\n", winDir];
-    [y appendFormat:@"  - write_file:\n      file: $GAMEDIR/drive_c/gogmanager-play.bat\n      content: \"%@\"\n", [bat stringByReplacingOccurrencesOfString:@"\"" withString:@"\\\""]];
-    return y;
-}
-
-// Where Lutris installed a game of its slug, or nil.
-static NSString *GMLutrisDirectory(NSString *lutris, NSString *slug)
-{
-    NSString *out = nil;
-    if ([GMProcess tool:lutris arguments:@[ @"--list-games", @"--json" ] output:&out] != 0) return nil;
-    NSRange start = [out rangeOfString:@"["];
-    if (start.location == NSNotFound) return nil;
-    id games = [NSJSONSerialization JSONObjectWithData:[[out substringFromIndex:start.location] dataUsingEncoding:NSUTF8StringEncoding] options:0 error:NULL];
-    for (NSDictionary *g in [games isKindOfClass:[NSArray class]] ? games : @[])
-        if ([g isKindOfClass:[NSDictionary class]] && [g[@"slug"] isEqual:slug] && [g[@"directory"] isKindOfClass:[NSString class]]) return g[@"directory"];
-    return nil;
-}
-
+// The game's steps handed to Lutris at once: its community installer for
+// GOG's when lutris.net has one these installers fill (the game alone,
+// without DLC), else GOGManager's own Wine prefix. Done when Lutris lists
+// the game installed.
 - (BOOL)handToLutris:(GMInstallStep *)st task:(GMInstallTask *)t code:(int64_t *)code detached:(BOOL *)detached problem:(NSString **)problem
 {
     NSString *lutris = [GMProcess toolNamed:@"lutris"];
@@ -479,20 +439,36 @@ static NSString *GMLutrisDirectory(NSString *lutris, NSString *slug)
         GMInstallStep *s = t.plan.steps[i];
         if (s.method == GMMethodLutris && s.status == GMStepReady) [steps addObject:s];
     }
-    NSString *script = [t.workFolder stringByAppendingPathComponent:[GMLutrisSlug(t.plan.game) stringByAppendingString:@".yml"]];
-    [[self lutrisScriptFor:t steps:steps] writeToFile:script atomically:YES encoding:NSUTF8StringEncoding error:NULL];
-    if (![GMProcess run:lutris arguments:[NSString stringWithFormat:@"-i \"%@\"", script] in:t.workFolder exitCode:code detached:detached stop:^BOOL { return t.cancelled; } problem:problem]) return NO;
-    if (*detached) return YES;
-    NSString *dir = GMLutrisDirectory(lutris, GMLutrisSlug(t.plan.game));
-    NSString *game = dir ? [NSString stringWithFormat:@"%@/drive_c/GOG Games/%@", dir, GMInstallName(t.plan.game.title, t.plan.game.slug)] : nil;
-    if (*code) return YES;
-    if (!game || !GMIsDirectory(game)) {
-        *problem = dir ? [NSString stringWithFormat:@"Lutris finished, but its %@ holds no %@", GMShownPath(dir), [@"drive_c/GOG Games/" stringByAppendingString:GMInstallName(t.plan.game.title, t.plan.game.slug)]]
-                       : [NSString stringWithFormat:@"Lutris finished, but lists no game %@", GMLutrisSlug(t.plan.game)];
+    GMGame *g = t.plan.game;
+    NSDictionary *community = nil;
+    if (steps.count == 1 && st.program) {
+        NSMutableArray *files = [NSMutableArray array];
+        NSString *into = st.program.stringByDeletingLastPathComponent;
+        for (GMGameFile *f in st.set.orderedMembers) [files addObject:[into stringByAppendingPathComponent:f.filename.lastPathComponent]];
+        NSArray *installers = [GMLutris installersForGOGID:g.gogID cancel:nil];
+        community = installers ? [GMLutris GOGInstaller:installers files:files] : nil;
+    }
+    NSString *slug = community ? [GMLutris gameSlugOf:community] : [GMLutris wineSlugFor:g];
+    NSString *script = [t.workFolder stringByAppendingPathComponent:[slug stringByAppendingString:@".yml"]];
+    NSData *text = community ? [NSJSONSerialization dataWithJSONObject:community options:NSJSONWritingPrettyPrinted error:NULL]
+                             : [[GMLutris wineScriptFor:g steps:steps] dataUsingEncoding:NSUTF8StringEncoding];
+    if (![text writeToFile:script atomically:YES]) {
+        *problem = [NSString stringWithFormat:@"the Lutris script couldn't be written to %@", GMShownPath(script)];
         return NO;
     }
-    for (GMInstallStep *s in steps) s.dir = GMInstallPath(dir) ?: dir;
-    *code = 0;
+    if (![GMProcess run:lutris arguments:[NSString stringWithFormat:@"-i \"%@\"", script] in:t.workFolder exitCode:code detached:detached stop:^BOOL { return t.cancelled; } problem:problem]) return NO;
+    if (*detached || *code) return YES;
+    NSString *dir = [GMLutris directoryOfGame:slug lutris:lutris];
+    NSString *game = !dir ? nil : community ? dir : [NSString stringWithFormat:@"%@/drive_c/GOG Games/%@", dir, GMInstallName(g.title, g.slug)];
+    if (!game || !GMIsDirectory(game)) {
+        *problem = !dir ? [NSString stringWithFormat:@"Lutris finished, but lists no game %@", slug]
+                        : [NSString stringWithFormat:@"Lutris finished, but %@ isn't there", GMShownPath(game)];
+        return NO;
+    }
+    for (GMInstallStep *s in steps) {
+        s.dir = GMInstallPath(dir) ?: dir;
+        s.lutrisSlug = slug;
+    }
     return YES;
 }
 
@@ -532,7 +508,7 @@ static NSString *GMLutrisDirectory(NSString *lutris, NSString *slug)
         }
         if (*code) return YES;
         GMInstalled *in = GMMade(st, t, GMInstallLutris);
-        in.lutrisSlug = GMLutrisSlug(t.plan.game);
+        in.lutrisSlug = st.lutrisSlug ?: t.plan.steps.firstObject.lutrisSlug;
         if (st.kind == GMStepGame) {
             GMProgram *p = [[GMProgram alloc] init];
             p.name = t.plan.game.title;

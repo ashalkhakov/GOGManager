@@ -51,7 +51,10 @@ There is a command line (`gogmanager`) too, which needs no server.
   installers from the server, checks them, and installs it: on Windows by
   running GOG's installer, on Linux and macOS by unpacking a native one
   (`.sh`, `.pkg`, `.dmg`; on Linux, `.sh` needs `unzip`). On Linux, a game
-  with only Windows installers can be handed to Lutris. Upgrade, uninstall and play from the library;
+  with only Windows installers can be handed to Lutris, with the Lutris
+  community's installer for GOG's when lutris.net has one (the installers
+  GOGManager fetched go where it asks for them), else in a Wine prefix of
+  its own. Upgrade, uninstall and play from the library;
   the Installed view lists what is installed here, and each game shows
   which of your computers have it.
 - **Reorganizes a folder kept by hand.** If your installers are loose,
