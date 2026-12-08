@@ -32,6 +32,12 @@ NSString *const GMConnectionDidRefreshNotification = @"GMConnectionDidRefresh";
     NSDictionary<NSString *, NSArray *> *_latest;
 }
 
+- (instancetype)init
+{
+    if ((self = [super init])) _remembersServer = YES;
+    return self;
+}
+
 static NSArray<NSString *> *GMSmallSets(void)
 {
     return @[ @"Library", @"Account", @"Settings", @"QueueItem", @"Activity", @"Install" ];
@@ -135,7 +141,7 @@ NSString *const GMSignInClientID = @"gogmanager";
     _jobs = [NSMutableArray array];
     _latest = @{};
     if (!_work) _work = dispatch_queue_create("GOGManager.server", DISPATCH_QUEUE_SERIAL);
-    [[NSUserDefaults standardUserDefaults] setObject:_serverURL.absoluteString forKey:@"ServerURL"];
+    if (_remembersServer) [[NSUserDefaults standardUserDefaults] setObject:_serverURL.absoluteString forKey:@"ServerURL"];
     _timer = [NSTimer scheduledTimerWithTimeInterval:2 target:self selector:@selector(tick:) userInfo:nil repeats:YES];
     [self refresh];
     return nil;

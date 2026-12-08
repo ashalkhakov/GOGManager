@@ -48,6 +48,9 @@ typedef id _Nullable (^GMReader)(NSManagedObjectContext *context);
 // Where a sign-in to the server is kept: the Keychain (on GNUstep a file
 // only the user reads) unless set (the self-test keeps it in memory).
 @property (nonatomic, strong, nullable) id<ODataSecretStoring> secrets;
+// Whether a server connected to is kept as the next start's (the
+// defaults' ServerURL): YES but in the self-test.
+@property (nonatomic) BOOL remembersServer;
 
 // Connect, signing in first when the server asks: done on the main thread
 // with nil, or why not. deviceCode: told the code and page of OpenID's

@@ -85,6 +85,7 @@ enum { GMCheckForUpdatesTag = 1001 };
     if (at != NSNotFound && at + 1 < args.count) {
         _selfTest = args[at + 1];
         _connection.secrets = [[GMMemorySecrets alloc] init];
+        _connection.remembersServer = NO;
         // Its installs, machine and choices in a folder of its own: never the user's
         _selfTestFolder = [NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"gm-selftest-%d", getpid()]];
         [GMInstalls setFolder:[_selfTestFolder stringByAppendingPathComponent:@"data"]];
