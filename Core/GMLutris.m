@@ -114,7 +114,6 @@ static NSString *GMYAMLQuoted(NSString *s)
         NSString *link = [folder stringByAppendingPathComponent:value[@"filename"]];
         NSString *file = files[used++];
         NSError *error = nil;
-        if ([[fm destinationOfSymbolicLinkAtPath:link error:NULL] isEqual:file]) continue;
         if ([fm attributesOfItemAtPath:link error:NULL][NSFileType] == NSFileTypeSymbolicLink) [fm removeItemAtPath:link error:NULL];
         if ([fm fileExistsAtPath:link]) continue;
         if (![fm createDirectoryAtPath:folder withIntermediateDirectories:YES attributes:nil error:&error] ||

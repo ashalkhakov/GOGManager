@@ -459,13 +459,17 @@ static void GMWrite(NSString *path, NSString *text)
 
     NSString *fetched = GMInstallTemp(@"lutris-fetched");
     NSArray *files = @[ [fetched stringByAppendingPathComponent:@"setup.exe"], [fetched stringByAppendingPathComponent:@"setup-1.bin"] ];
+    for (NSString *f in files) GMWrite(f, f.lastPathComponent);
     NSDictionary *parts = @{ @"version": @"GOG", @"game_slug": @"g", @"script": @{ @"files": @[ @{ @"gog-setup": @"N/A:Select the setup" }, @{ @"bin": @{ @"url": @"N/A:Select the .bin" } }, @{ @"patch": @"https://example.org/p.zip" } ] } };
     NSDictionary *filled = [GMLutris GOGInstaller:@[ parts ] files:files];
     NSString *cache = GMInstallTemp(@"lutris-cache");
     NSString *problem = nil;
     for (int round = 0; round < 2; round++) XCTAssertTrue([GMLutris linkFiles:files forInstaller:filled cache:cache problem:&problem], @"%@", problem);
-    XCTAssertEqualObjects([fm destinationOfSymbolicLinkAtPath:[cache stringByAppendingPathComponent:@"g/gog_setup/setup.exe"] error:NULL], files[0]);
-    XCTAssertEqualObjects([fm destinationOfSymbolicLinkAtPath:[cache stringByAppendingPathComponent:@"g/bin/setup-1.bin"] error:NULL], files[1]);
+    for (NSString *at in @[ @"g/gog_setup/setup.exe", @"g/bin/setup-1.bin" ]) {
+        NSString *link = [cache stringByAppendingPathComponent:at];
+        XCTAssertEqualObjects([fm attributesOfItemAtPath:link error:NULL][NSFileType], NSFileTypeSymbolicLink, @"%@", at);
+        XCTAssertEqualObjects([NSString stringWithContentsOfFile:link encoding:NSUTF8StringEncoding error:NULL], at.lastPathComponent);
+    }
     XCTAssertFalse([fm fileExistsAtPath:[cache stringByAppendingPathComponent:@"g/patch"]]);
 }
 
