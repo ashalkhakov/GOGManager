@@ -472,9 +472,11 @@ static NSString *GMLutrisDirectory(NSString *lutris, NSString *slug)
     if (![GMProcess run:lutris arguments:[NSString stringWithFormat:@"-i \"%@\"", script] in:t.workFolder exitCode:code detached:&detached stop:nil problem:problem]) return NO;
     NSString *dir = GMLutrisDirectory(lutris, GMLutrisSlug(t.plan.game));
     NSString *game = dir ? [NSString stringWithFormat:@"%@/drive_c/GOG Games/%@", dir, GMInstallName(t.plan.game.title, t.plan.game.slug)] : nil;
+    if (*code) return YES;
     if (!game || !GMIsDirectory(game)) {
-        *code = *code ?: 1;
-        return YES;
+        *problem = dir ? [NSString stringWithFormat:@"Lutris finished, but its %@ holds no %@", GMShownPath(dir), [@"drive_c/GOG Games/" stringByAppendingString:GMInstallName(t.plan.game.title, t.plan.game.slug)]]
+                       : [NSString stringWithFormat:@"Lutris finished, but lists no game %@", GMLutrisSlug(t.plan.game)];
+        return NO;
     }
     for (GMInstallStep *s in steps) s.dir = GMInstallPath(dir) ?: dir;
     *code = 0;

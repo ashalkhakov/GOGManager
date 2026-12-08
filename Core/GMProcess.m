@@ -98,6 +98,7 @@ static NSString *GMFromWide(const wchar_t *w, DWORD n)
     t.launchPath = program;
     t.arguments = [self argumentsOf:arguments];
     t.currentDirectoryPath = dir;
+    t.environment = [self hostEnvironment];
     @try {
         [t launch];
     } @catch (NSException *e) {
@@ -121,6 +122,7 @@ static NSString *GMFromWide(const wchar_t *w, DWORD n)
     NSTask *t = [[NSTask alloc] init];
     t.launchPath = path;
     t.arguments = arguments;
+    t.environment = [self hostEnvironment];
     NSPipe *pipe = [NSPipe pipe];
     t.standardOutput = pipe;
     t.standardError = pipe;
@@ -143,7 +145,7 @@ static NSString *GMFromWide(const wchar_t *w, DWORD n)
     NSArray *dirs = [path componentsSeparatedByString:@";"];
     NSString *file = [name stringByAppendingPathExtension:@"exe"];
 #else
-    NSString *path = [[NSProcessInfo processInfo] environment][@"PATH"] ?: @"/usr/bin:/bin";
+    NSString *path = [self hostEnvironment][@"PATH"] ?: @"/usr/bin:/bin";
     NSArray *dirs = [path componentsSeparatedByString:@":"];
     NSString *file = name;
 #endif
@@ -153,6 +155,26 @@ static NSString *GMFromWide(const wchar_t *w, DWORD n)
         if ([[NSFileManager defaultManager] isExecutableFileAtPath:p]) return p;
     }
     return nil;
+}
+
++ (NSDictionary<NSString *, NSString *> *)hostEnvironment
+{
+    return [self hostEnvironmentFrom:[NSProcessInfo processInfo].environment];
+}
+
++ (NSDictionary<NSString *, NSString *> *)hostEnvironmentFrom:(NSDictionary<NSString *, NSString *> *)environment
+{
+    NSMutableDictionary *env = [environment mutableCopy];
+    NSString *hostPath = env[@"APPIMAGE_HOST_PATH"];
+    if (!hostPath) return env;
+    NSString *hostLibraries = env[@"APPIMAGE_HOST_LD_LIBRARY_PATH"];
+    for (NSString *k in env.allKeys)
+        if ([k hasPrefix:@"GNUSTEP_"] || [k hasPrefix:@"APPIMAGE_HOST_"]) [env removeObjectForKey:k];
+    [env removeObjectForKey:@"FONTCONFIG_FILE"];
+    env[@"PATH"] = hostPath;
+    if (hostLibraries.length) env[@"LD_LIBRARY_PATH"] = hostLibraries;
+    else [env removeObjectForKey:@"LD_LIBRARY_PATH"];
+    return env;
 }
 
 + (NSArray<NSString *> *)programsRunningUnder:(NSString *)dir ok:(BOOL *)ok

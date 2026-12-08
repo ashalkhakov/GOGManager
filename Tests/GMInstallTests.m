@@ -417,6 +417,26 @@ static void GMWrite(NSString *path, NSString *text)
 }
 
 // A GOG Linux installer as it is built: a script with a zip behind it.
+- (void)testHostEnvironment
+{
+    NSDictionary *plain = @{ @"PATH": @"/usr/bin", @"LD_LIBRARY_PATH": @"/opt/lib", @"HOME": @"/home/a" };
+    XCTAssertEqualObjects([GMProcess hostEnvironmentFrom:plain], plain);
+    NSDictionary *image = @{
+        @"PATH": @"/tmp/.mount_x/usr/bin:/usr/bin",
+        @"LD_LIBRARY_PATH": @"/tmp/.mount_x/usr/lib",
+        @"APPIMAGE_HOST_PATH": @"/usr/bin",
+        @"APPIMAGE_HOST_LD_LIBRARY_PATH": @"",
+        @"GNUSTEP_SYSTEM_ROOT": @"/tmp/.mount_x/usr/System",
+        @"GNUSTEP_CONFIG_FILE": @"/tmp/GNUstep-x.conf",
+        @"FONTCONFIG_FILE": @"/tmp/fonts-x.conf",
+        @"HOME": @"/home/a",
+    };
+    XCTAssertEqualObjects([GMProcess hostEnvironmentFrom:image], (@{ @"PATH": @"/usr/bin", @"HOME": @"/home/a" }));
+    NSMutableDictionary *withLibraries = [image mutableCopy];
+    withLibraries[@"APPIMAGE_HOST_LD_LIBRARY_PATH"] = @"/opt/lib";
+    XCTAssertEqualObjects([GMProcess hostEnvironmentFrom:withLibraries][@"LD_LIBRARY_PATH"], @"/opt/lib");
+}
+
 - (void)testServerSource
 {
     GMFakeLibrary *lib = [GMFakeLibrary library];

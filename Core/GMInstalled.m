@@ -103,6 +103,7 @@ NSString *GMInstallPath(NSString *path)
         t.arguments = args;
     }
     if (_dir.length) t.currentDirectoryPath = _dir;
+    t.environment = [GMProcess hostEnvironment];
     @try {
         [t launch];
     } @catch (NSException *e) {

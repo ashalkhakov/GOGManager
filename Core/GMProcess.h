@@ -27,8 +27,14 @@ NS_ASSUME_NONNULL_BEGIN
 // A tool run with its arguments, waited for: its exit status (-1 if it
 // couldn't start), its output and errors together in output.
 + (int)tool:(NSString *)path arguments:(NSArray<NSString *> *)arguments output:(NSString *_Nullable *_Nullable)output;
-// The tool's path on PATH, or nil.
+// The tool's path on the host's PATH, or nil.
 + (nullable NSString *)toolNamed:(NSString *)name;
+// The environment the programs GOGManager starts get: its own, but in an
+// AppImage the host's library path and PATH, without the image's GNUstep
+// and fontconfig settings, so that the host's programs load the host's
+// libraries.
++ (NSDictionary<NSString *, NSString *> *)hostEnvironment;
++ (NSDictionary<NSString *, NSString *> *)hostEnvironmentFrom:(NSDictionary<NSString *, NSString *> *)environment;
 // A command line split: spaces part arguments, double quotes hold them
 // together.
 + (NSArray<NSString *> *)argumentsOf:(NSString *)commandLine;
