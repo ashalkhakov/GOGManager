@@ -19,3 +19,4 @@
 #import "GMQueueItem.h"
 #import "GMDownload.h"
 #import "GMActivity.h"
+#import "GMInstall.h"

@@ -10,8 +10,8 @@
 // kept (no request), while no other job holds the coordinator. A library
 // is thousands of rows: a window reading them on the main thread every
 // two seconds froze. The small sets (the folder, the account, the
-// settings, the queue, the activities) are read again every two seconds;
-// the games and files when the windows ask.
+// settings, the queue, the activities, the machines' installs) are read
+// again every two seconds; the games and files when the windows ask.
 //
 // This is free and unencumbered software released into the public domain.
 
@@ -73,7 +73,7 @@ typedef id _Nullable (^GMReader)(NSManagedObjectContext *context);
 - (void)refresh;
 
 // The small sets as last read: Library, Account, Settings, QueueItem,
-// Activity, in the main context.
+// Activity, Install, in the main context.
 - (NSArray *)latest:(NSString *)entity;
 - (nullable id)latestOne:(NSString *)entity;
 

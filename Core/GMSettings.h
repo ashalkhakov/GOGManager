@@ -10,6 +10,8 @@ NS_ASSUME_NONNULL_BEGIN
 @interface GMSettings : GMEntity
 // The store's one Settings, made if there is none yet.
 + (instancetype)inContext:(NSManagedObjectContext *)context;
+// The languages wanted, preferred first (GOG's names).
+@property (nonatomic, readonly) NSArray<NSString *> *languageList;
 @end
 
 NS_ASSUME_NONNULL_END

@@ -198,6 +198,30 @@ try:
     check(sum(r.get('op') == 'sort' and r.get('state') == 'begin' for r in moves) == 6, 'each move logged: %s' % moves)
     wait(lambda: get('Libraries')['value'][0]['CountDownloaded'] == 4, 'Kestrel Run downloaded again after the rescan', 30)
 
+    # The installers sent to an installing app, and its installs recorded
+    base = ROOT[:-len('odata/')]
+    files = get("GameFiles?$filter=LocalStatus eq 1 and Filename eq 'setup_kestrel_run_1.0.exe'")['value']
+    check(len(files) == 1, 'Kestrel Run\'s installer listed: %s' % files)
+    if files:
+        with urllib.request.urlopen(base + 'files/' + urllib.parse.quote(files[0]['Id']), timeout=30) as r:
+            sent = r.read()
+        with open(os.path.join(kestrel, 'setup_kestrel_run_1.0.exe'), 'rb') as f:
+            check(sent == f.read(), 'the installer sent whole')
+    try:
+        urllib.request.urlopen(base + 'files/nope', timeout=30)
+        check(False, 'an unknown file sent')
+    except urllib.error.HTTPError as e:
+        check(e.code == 404, 'an unknown file a 404: %s' % e.code)
+    record = {'id': 1003, 'name': 'Kestrel Run', 'path': 'C:/GOG Games/Kestrel Run', 'version': '1.0', 'language': 'english',
+              'date': '2026-12-08 10:00:00', 'origin': 'offline', 'present': True}
+    status, body = call('POST', 'ReportInstalls', {'Machine': 'm1', 'Name': 'Desk', 'Os': 'windows', 'Installs': [record, dict(record, id=1)]})
+    check(status in (200, 204), 'installs reported: %s %s' % (status, body))
+    status, body = call('POST', 'ReportInstalls', {'Machine': 'm1', 'Name': 'Desk', 'Os': 'windows', 'Installs': [record]})
+    installs = get('Installs')['value']
+    check(len(installs) == 1 and installs[0]['MachineName'] == 'Desk' and installs[0]['Present'] and installs[0]['GogID'] == 1003,
+          'a machine\'s installs replaced: %s' % installs)
+    check(call('POST', 'ReportInstalls', {'Machine': '', 'Name': '', 'Os': '', 'Installs': []})[0] == 400, 'no machine refused')
+
     check(call('POST', 'ClearDone', {})[1].get('value') == len(items), 'cleared the finished')
     check(call('POST', 'PauseAll', {'Paused': True})[0] in (200, 204) and get('Status()')['value']['Paused'] is True, 'paused')
 finally:

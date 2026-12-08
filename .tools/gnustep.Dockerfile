@@ -34,7 +34,7 @@ RUN set -e; \
     done; \
     grep -v '^#' /opt/gnustep/share/gnustep-patches/packages-ubuntu.txt \
       | xargs apt-get install -y --no-install-recommends libsqlite3-dev libpq-dev libmariadb-dev \
-          python3 xvfb xauth make; \
+          python3 xvfb xauth make unzip; \
     update-alternatives --install /usr/bin/ld ld /usr/bin/ld.gold 10; \
     rm -rf /var/lib/apt/lists/*
 ENV CC=clang CXX=clang++ LIBRARY_COMBO=ng-gnu-gnu RUNTIME_VERSION=gnustep-2.0

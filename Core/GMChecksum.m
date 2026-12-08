@@ -87,6 +87,11 @@
 
 @implementation GMChecksum
 
++ (void)prepare
+{
+    [self checksumWithXML:[@"<file/>" dataUsingEncoding:NSUTF8StringEncoding]];
+}
+
 + (instancetype)checksumWithXML:(NSData *)xml
 {
     GMChecksum *r = [[GMChecksum alloc] init];

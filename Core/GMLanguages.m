@@ -4,34 +4,86 @@
 #import "GMBase.h"
 
 // Every name seen in a library of 513 games (2026-11), including GOG's
-// Ukrainian, whose first letter is a Latin y.
-static NSDictionary<NSString *, NSString *> *GMLanguageNames(void)
+// Ukrainian, whose first letter is a Latin y: in English, the code GOG's
+// installers register (lang_code), and Inno Setup's name (/LANG).
+static NSArray<NSArray<NSString *> *> *GMLanguageRows(void)
 {
-    static NSDictionary *names;
+    static NSArray *rows;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
-        names = @{
-            @"English": @"English", @"Deutsch": @"German", @"français": @"French", @"español": @"Spanish",
-            @"Español (AL)": @"Spanish (Latin America)", @"italiano": @"Italian", @"русский": @"Russian",
-            @"polski": @"Polish", @"český": @"Czech", @"中文(简体)": @"Chinese (Simplified)",
-            @"中文(繁體)": @"Chinese (Traditional)", @"日本語": @"Japanese", @"한국어": @"Korean",
-            @"svenska": @"Swedish", @"Português do Brasil": @"Portuguese (Brazil)", @"português": @"Portuguese",
-            @"magyar": @"Hungarian", @"Dansk": @"Danish", @"nederlands": @"Dutch", @"suomi": @"Finnish", @"Türkçe": @"Turkish",
-            @"norsk": @"Norwegian", @"yкраїнська": @"Ukrainian",
-            @"українська": @"Ukrainian", @"العربية": @"Arabic",
-            @"română": @"Romanian", @"ไทย": @"Thai", @"Ελληνικά": @"Greek",
-            @"български": @"Bulgarian", @"עברית": @"Hebrew",
-            @"Tiếng Việt": @"Vietnamese", @"slovenský": @"Slovak", @"srpski": @"Serbian", @"hrvatski": @"Croatian",
-            @"eesti": @"Estonian", @"latviešu": @"Latvian", @"lietuvių": @"Lithuanian", @"català": @"Catalan",
-            @"Bahasa Indonesia": @"Indonesian",
-        };
+        rows = @[
+            @[ @"English", @"English", @"en-US", @"english" ],
+            @[ @"Deutsch", @"German", @"de-DE", @"german" ],
+            @[ @"français", @"French", @"fr-FR", @"french" ],
+            @[ @"español", @"Spanish", @"es-ES", @"spanish" ],
+            @[ @"Español (AL)", @"Spanish (Latin America)", @"es-MX", @"latam" ],
+            @[ @"italiano", @"Italian", @"it-IT", @"italian" ],
+            @[ @"русский", @"Russian", @"ru-RU", @"russian" ],
+            @[ @"polski", @"Polish", @"pl-PL", @"polish" ],
+            @[ @"český", @"Czech", @"cs-CZ", @"czech" ],
+            @[ @"中文(简体)", @"Chinese (Simplified)", @"zh-Hans", @"chinese" ],
+            @[ @"中文(繁體)", @"Chinese (Traditional)", @"zh-Hant", @"chinesetraditional" ],
+            @[ @"日本語", @"Japanese", @"ja-JP", @"japanese" ],
+            @[ @"한국어", @"Korean", @"ko-KR", @"korean" ],
+            @[ @"svenska", @"Swedish", @"sv-SE", @"swedish" ],
+            @[ @"Português do Brasil", @"Portuguese (Brazil)", @"pt-BR", @"brazilian" ],
+            @[ @"português", @"Portuguese", @"pt-PT", @"portuguese" ],
+            @[ @"magyar", @"Hungarian", @"hu-HU", @"hungarian" ],
+            @[ @"Dansk", @"Danish", @"da-DK", @"danish" ],
+            @[ @"nederlands", @"Dutch", @"nl-NL", @"dutch" ],
+            @[ @"suomi", @"Finnish", @"fi-FI", @"finnish" ],
+            @[ @"Türkçe", @"Turkish", @"tr-TR", @"turkish" ],
+            @[ @"norsk", @"Norwegian", @"nb-NO", @"norwegian" ],
+            @[ @"yкраїнська", @"Ukrainian", @"uk-UA", @"ukrainian" ],
+            @[ @"українська", @"Ukrainian", @"uk-UA", @"ukrainian" ],
+            @[ @"العربية", @"Arabic", @"ar", @"arabic" ],
+            @[ @"română", @"Romanian", @"ro-RO", @"romanian" ],
+            @[ @"ไทย", @"Thai", @"th-TH", @"thai" ],
+            @[ @"Ελληνικά", @"Greek", @"el-GR", @"greek" ],
+            @[ @"български", @"Bulgarian", @"bg-BG", @"bulgarian" ],
+            @[ @"עברית", @"Hebrew", @"he-IL", @"hebrew" ],
+            @[ @"Tiếng Việt", @"Vietnamese", @"vi-VN", @"vietnamese" ],
+            @[ @"slovenský", @"Slovak", @"sk-SK", @"slovak" ],
+            @[ @"srpski", @"Serbian", @"sr-RS", @"serbian" ],
+            @[ @"hrvatski", @"Croatian", @"hr-HR", @"croatian" ],
+            @[ @"eesti", @"Estonian", @"et-EE", @"estonian" ],
+            @[ @"latviešu", @"Latvian", @"lv-LV", @"latvian" ],
+            @[ @"lietuvių", @"Lithuanian", @"lt-LT", @"lithuanian" ],
+            @[ @"català", @"Catalan", @"ca-ES", @"catalan" ],
+            @[ @"Bahasa Indonesia", @"Indonesian", @"id-ID", @"indonesian" ],
+        ];
     });
-    return names;
+    return rows;
+}
+
+static NSArray<NSString *> *_Nullable GMLanguageRow(NSString *gog)
+{
+    for (NSArray *row in GMLanguageRows())
+        if ([row[0] isEqual:gog]) return row;
+    return nil;
 }
 
 NSString *GMLanguageInEnglish(NSString *gog)
 {
-    return GMLanguageNames()[gog] ?: gog;
+    return GMLanguageRow(gog)[1] ?: gog;
+}
+
+NSString *GMLanguageInno(NSString *gog)
+{
+    return GMLanguageRow(gog)[3];
+}
+
+BOOL GMLanguageMatches(NSString *gog, NSString *inno, NSString *code)
+{
+    NSArray *row = GMLanguageRow(gog);
+    if (!row) return inno.length && GMEqualFold(gog, inno);
+    if (!code.length) return inno.length && GMEqualFold(row[3], inno);
+    if (GMEqualFold(row[2], code)) return YES;
+    NSString *want = [code componentsSeparatedByString:@"-"][0];
+    if (!GMEqualFold([row[2] componentsSeparatedByString:@"-"][0], want)) return NO;
+    for (NSArray *o in GMLanguageRows())
+        if (GMEqualFold([o[2] componentsSeparatedByString:@"-"][0], want) && ![o[1] isEqual:row[1]]) return NO;
+    return YES;
 }
 
 NSString *GMLanguageBase(NSString *english)

@@ -35,6 +35,8 @@ FOUNDATION_EXPORT NSString *_Nullable GMPagePath(id _Nullable url);
 // Every game, in listing order.
 - (NSArray<GMGame *> *)games;
 - (nullable GMGame *)gameWithID:(int64_t)gogID;
+// The files of these ids, as the store has them now.
+- (NSArray<GMGameFile *> *)filesWithIDs:(NSArray<NSString *> *)ids;
 
 // The listing's pages, in order, each with when GOG sent it: games made
 // or updated, in the listing's order, and those no longer listed

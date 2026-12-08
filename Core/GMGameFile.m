@@ -2,6 +2,7 @@
 
 #import "GMModel.h"
 #import "GMBase.h"
+#import "GMFolder.h"
 
 NSString *GMCategoryName(GMCategory c)
 {
@@ -46,6 +47,19 @@ BOOL GMCategoryUpdating(GMCategory c)
 - (NSString *)ignoreKey
 {
     return [NSString stringWithFormat:@"%lld:%@", (long long)self.game.gogID, GMFold(self.filename ?: @"")];
+}
+
+- (BOOL)verifiedAsGOGs
+{
+    return self.verifiedMD5 && self.md5.length && GMEqualFold(self.verifiedMD5, self.md5) && self.verifiedSize == self.localSize && self.verifiedModified &&
+           self.localModified &&
+           GMSameMTime((int64_t)(self.verifiedModified.timeIntervalSince1970 * 1000), (int64_t)(self.localModified.timeIntervalSince1970 * 1000));
+}
+
+- (GMVerdict)verdict
+{
+    if (!self.md5) return GMVerdictNoMD5;
+    return GMEqualFold(self.verifiedMD5, self.md5) ? GMVerdictMatches : GMVerdictDiffers;
 }
 
 @end

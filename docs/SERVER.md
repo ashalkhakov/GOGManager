@@ -167,7 +167,19 @@ What the app does goes through the server's OData actions (`POST
 `PauseItem(Item, Paused)`, `RemoveItem(Item)`, `RetryItem(Item)`,
 `ClearDone()`, `AllowChanges(Allow)`, `ConfirmFolder(Folder, Game)`,
 `ForgetFolder(Folder)`, `Ignore(Key, Ignored)`, `Recycle(Paths, Delete,
-OnlyCopy, Run)`, `Reorganize(Run)`; and functions `Status()`, `SignInAddress()`. The
-library, the views and the queue are its entity sets (`Games`,
-`GameFiles`, `FileSets`, `QueueItems`, `Activities`, …): see `$metadata`.
-`Server/GMServer.m` describes each.
+OnlyCopy, Run)`, `Reorganize(Run)`, `ReportInstalls(Machine, Name, Os,
+Installs)`; and functions `Status()`, `SignInAddress()`. The library, the
+views, the queue and each machine's installs are its entity sets (`Games`,
+`GameFiles`, `FileSets`, `QueueItems`, `Activities`, `Installs`, …): see
+`$metadata`. `Server/GMServer.m` describes each.
+
+## Installing games from the server
+
+The app installs a game on the machine it runs on from the installers the
+server keeps: it fetches each file with `GET /files/<id>` (a `GameFiles`
+id), signed in as for OData, and checks it against GOG's MD5. A file
+that is not in the installers folder, whole, is a 404. Each machine then
+reports what is installed there (`ReportInstalls`), which replaces that
+machine's `Installs`, so every machine shows where a game is installed.
+Behind a reverse proxy, `/files/` must be passed through as `/odata/`
+is.

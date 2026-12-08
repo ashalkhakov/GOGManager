@@ -71,10 +71,10 @@ $(BUILD)/gogmanager: Tool/GMTool.m $(CORE) $(CORE_H)
 DEVELOPER = $(shell xcode-select -p)
 XCTEST_FRAMEWORKS = $(DEVELOPER)/Platforms/MacOSX.platform/Developer/Library/Frameworks
 XCTEST_LIBS = $(DEVELOPER)/Platforms/MacOSX.platform/Developer/usr/lib
-$(BUILD)/GMCoreTests.xctest: Tests/GMCoreTests.m $(CORE) $(CORE_H)
+$(BUILD)/GMCoreTests.xctest: $(wildcard Tests/*.m) $(CORE) $(CORE_H)
 	rm -rf $@ && mkdir -p $@/Contents/MacOS
 	printf '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0"><dict><key>CFBundleExecutable</key><string>GMCoreTests</string><key>CFBundleIdentifier</key><string>io.github.ashalkhakov.GMCoreTests</string><key>CFBundlePackageType</key><string>BNDL</string><key>CFBundleName</key><string>GMCoreTests</string></dict></plist>\n' > $@/Contents/Info.plist
-	$(CC) $(FLAGS) -ICore -I$(GEN) -bundle Tests/GMCoreTests.m $(CORE) $(GEN_SRCS) \
+	$(CC) $(FLAGS) -ICore -I$(GEN) -bundle $(wildcard Tests/*.m) $(CORE) $(GEN_SRCS) \
 	  -F$(XCTEST_FRAMEWORKS) -framework XCTest -Wl,-rpath,$(XCTEST_FRAMEWORKS) -Wl,-rpath,$(XCTEST_LIBS) \
 	  -framework CoreData -framework Foundation -o $@/Contents/MacOS/GMCoreTests
 	codesign --force --sign "$(SIGN_IDENTITY)" $@

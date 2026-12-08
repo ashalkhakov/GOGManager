@@ -10,6 +10,40 @@ NSString *GMItemStateName(GMItemState s)
 
 @implementation GMQueueItem
 
++ (NSString *)statusOf:(NSArray<GMQueueItem *> *)items allPaused:(BOOL)paused
+{
+    int queued = 0, active = 0;
+    int64_t done = 0, total = 0;
+    for (GMQueueItem *it in items) {
+        if (it.finished || it.state == GMItemFailed || it.state == GMItemBlocked) continue;
+        queued++;
+        if (it.state == GMItemPaused) continue;
+        active++;
+        done += it.bytesDone;
+        total += it.bytesTotal;
+    }
+    if (active && !paused)
+        return [NSString stringWithFormat:@"Downloading %d installer%@: %@ of %@", active, active == 1 ? @"" : @"s", GMHumanBytes(done), GMHumanBytes(total)];
+    if (queued && paused) return [NSString stringWithFormat:@"Downloads paused (%d left)", queued];
+    return nil;
+}
+
++ (NSArray<GMQueueItem *> *)allIn:(NSManagedObjectContext *)context
+{
+    NSFetchRequest *r = [NSFetchRequest fetchRequestWithEntityName:@"QueueItem"];
+    r.sortDescriptors = @[ [NSSortDescriptor sortDescriptorWithKey:@"itemID" ascending:YES] ];
+    return [context executeFetchRequest:r error:NULL] ?: @[];
+}
+
++ (BOOL)anyUnfinishedOfGame:(int64_t)gameID in:(NSManagedObjectContext *)context
+{
+    NSFetchRequest *req = [NSFetchRequest fetchRequestWithEntityName:@"QueueItem"];
+    req.predicate = [NSPredicate predicateWithFormat:@"gameID == %@", @(gameID)];
+    for (GMQueueItem *it in [context executeFetchRequest:req error:NULL])
+        if (!it.finished) return YES;
+    return NO;
+}
+
 - (NSArray<GMDownload *> *)orderedMembers
 {
     return [self.members.allObjects sortedArrayUsingDescriptors:@[ [NSSortDescriptor sortDescriptorWithKey:@"member" ascending:YES] ]];

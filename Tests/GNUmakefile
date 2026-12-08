@@ -20,7 +20,7 @@ endif
 
 BUNDLE_NAME = GMCoreTests
 GMCoreTests_NEEDS_GUI = no
-GMCoreTests_OBJC_FILES = GMCoreTests.m $(GM_CORE)
+GMCoreTests_OBJC_FILES = $(sort $(wildcard *.m)) $(GM_CORE)
 GMCoreTests_INCLUDE_DIRS = -I../Core
 GMCoreTests_OBJCFLAGS = -fobjc-arc -fblocks -fobjc-runtime=gnustep-2.0 -fconstant-string-class=NSConstantString \
 	-fobjc-exceptions -Wall -Wno-unused-parameter

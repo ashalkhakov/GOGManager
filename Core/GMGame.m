@@ -46,4 +46,12 @@
     return first;
 }
 
+- (NSArray<GMGameFile *> *)wholeFiles
+{
+    NSMutableArray *whole = [NSMutableArray array];
+    for (GMGameFile *f in self.orderedFiles)
+        if (f.localStatus == GMFileOK) [whole addObject:f];
+    return whole;
+}
+
 @end

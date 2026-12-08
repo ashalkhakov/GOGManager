@@ -5,10 +5,13 @@
 // it, a toolbar (Sync, Scan Folder, what the server is doing, Search),
 // and a bottom bar (the GOG account, the installers folder).
 //
-// The library's page lists the view's games, and a game's sets and files
-// (or its old installers); the Downloads page the queue; the Activity page
-// the server's syncs and scans, and the chosen one's report. The menus Go,
+// The library's page lists the view's games (or those installed here),
+// where each is installed, and a game's sets and files (or its old
+// installers); the Downloads page the queue; the Activity page the
+// server's syncs and scans, and the chosen one's report. The menus Go,
 // Library and Downloads, and each list's context menu, act on the same.
+// Installing, upgrading and uninstalling are the installer's (GMInstaller),
+// shown in a sheet (GMInstallSheetController).
 //
 // This is free and unencumbered software released into the public domain.
 
@@ -16,6 +19,8 @@
 #import <Cocoa/Cocoa.h>
 #import "GMConnection.h"
 #import "GMIconCache.h"
+#import "GMInstaller.h"
+#import "GMInstallSheetController.h"
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -23,15 +28,17 @@ NS_ASSUME_NONNULL_BEGIN
 typedef NS_ENUM(NSInteger, GMPlace) {
     GMPlaceDownloads = 5,
     GMPlaceActivity = 6,
-    GMPlaceCount = 7,
+    GMPlaceInstalled = 7,  // the library's page: the games installed here
+    GMPlaceCount = 8,
 };
 
 // Its tables' and outlines' data source and delegate (MainWindow.xib), not
 // declared as such: GNUstep's protocols make every method required.
 @interface GMMainWindowController : NSWindowController
 
-- (instancetype)initWithConnection:(GMConnection *)connection;
+- (instancetype)initWithConnection:(GMConnection *)connection installer:(GMInstaller *)installer;
 @property (nonatomic, readonly, strong) GMConnection *connection;
+@property (nonatomic, readonly, strong) GMInstaller *installer;
 
 @property (nonatomic, weak) IBOutlet NSOutlineView *sidebar;
 @property (nonatomic, weak) IBOutlet NSSplitView *mainSplit;
@@ -55,6 +62,8 @@ typedef NS_ENUM(NSInteger, GMPlace) {
 @property (nonatomic, weak) IBOutlet NSButton *ignoreButton;
 @property (nonatomic, weak) IBOutlet NSButton *verifyButton;
 @property (nonatomic, weak) IBOutlet NSButton *recycleButton;
+@property (nonatomic, weak) IBOutlet NSButton *installButton;  // Install…, Upgrade… or Reinstall…
+@property (nonatomic, weak) IBOutlet NSButton *playButton;
 // The Downloads page
 @property (nonatomic, weak) IBOutlet NSTableView *queueTable;
 @property (nonatomic, weak) IBOutlet NSButton *pauseButton;
@@ -92,6 +101,18 @@ typedef NS_ENUM(NSInteger, GMPlace) {
 - (IBAction)removeItem:(nullable id)sender;    // asks first when it has begun
 - (IBAction)clearDone:(nullable id)sender;
 - (IBAction)delete:(nullable id)sender;        // Edit > Delete: the chosen download removed
+// The chosen game installed here: played, its program chosen (an item's
+// represented GMProgram), its folder shown; installed (with its DLC, or
+// the set chosen in the files list), upgraded or reinstalled, uninstalled
+- (IBAction)play:(nullable id)sender;
+- (IBAction)playProgram:(nullable id)sender;
+- (IBAction)makeDefaultProgram:(nullable id)sender;
+- (IBAction)showInstallFolder:(nullable id)sender;
+- (IBAction)installOrUpgrade:(nullable id)sender;
+- (IBAction)installGame:(nullable id)sender;
+- (IBAction)upgradeGame:(nullable id)sender;
+- (IBAction)uninstallGame:(nullable id)sender;
+- (IBAction)upgradeAll:(nullable id)sender;     // each installed game with an upgrade ready, in turn; asks first
 
 // The games the shown view lists (the self-test reads them), the view
 // (the last one shown, on a server's page), the queue paused as a whole.
@@ -100,6 +121,8 @@ typedef NS_ENUM(NSInteger, GMPlace) {
 @property (nonatomic, readonly, strong) GMIconCache *icons;
 @property (nonatomic, readonly) NSInteger selectedView;
 @property (nonatomic, readonly) BOOL allPaused;
+// The install sheet (the self-test's).
+@property (nonatomic, readonly, strong) GMInstallSheetController *installSheet;
 
 @end
 

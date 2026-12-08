@@ -1,0 +1,607 @@
+// This is free and unencumbered software released into the public domain.
+
+#import <XCTest/XCTest.h>
+#import "GMModel.h"
+#import "GMStore.h"
+#import "GMLanguages.h"
+#import "GMInstallPlan.h"
+#import "GMInstallTask.h"
+#import "GMProcess.h"
+#import "GMMD5.h"
+
+static NSString *GMInstallTemp(NSString *name)
+{
+    NSString *dir = [NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"gmi-%@-%08x", name, arc4random()]];
+    [[NSFileManager defaultManager] createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:NULL];
+    return GMInstallPath(dir);
+}
+
+static void GMWrite(NSString *path, NSString *text)
+{
+    [[NSFileManager defaultManager] createDirectoryAtPath:[path stringByDeletingLastPathComponent] withIntermediateDirectories:YES attributes:nil error:NULL];
+    [text writeToFile:path atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+}
+
+// A fake library of games, products, sets and files in a store of its own.
+@interface GMFakeLibrary : NSObject
+@property (nonatomic, strong) GMStore *store;
+@property (nonatomic, strong) NSManagedObjectContext *context;
+@property (nonatomic, copy) NSString *root;  // the library's folder
+@end
+
+@implementation GMFakeLibrary
+
++ (instancetype)library
+{
+    NSString *momd = [NSProcessInfo processInfo].environment[@"GM_MOMD"];
+    if (!momd.length) return nil;
+    GMFakeLibrary *l = [[self alloc] init];
+    NSString *data = GMInstallTemp(@"store");
+    l.root = GMInstallTemp(@"lib");
+    l.store = [GMStore storeAtURL:[NSURL fileURLWithPath:[data stringByAppendingPathComponent:@"GOGManager.sqlite"]]
+                            model:[NSURL fileURLWithPath:momd]
+                            error:NULL];
+    l.context = [l.store newContext];
+    return l;
+}
+
+- (id)insert:(NSString *)entity
+{
+    return [NSEntityDescription insertNewObjectForEntityForName:entity inManagedObjectContext:_context];
+}
+
+- (GMGame *)gameWithID:(int64_t)gid title:(NSString *)title slug:(NSString *)slug
+{
+    GMGame *g = [self insert:@"Game"];
+    g.gogID = gid;
+    g.title = title;
+    g.slug = slug;
+    g.folderName = slug;
+    GMProduct *p = [self insert:@"Product"];
+    p.title = title;
+    p.game = g;
+    p.position = 0;
+    return g;
+}
+
+- (GMProduct *)dlcOf:(GMGame *)g title:(NSString *)title
+{
+    GMProduct *p = [self insert:@"Product"];
+    p.title = title;
+    p.isDLC = YES;
+    p.game = g;
+    p.position = (int32_t)g.products.count;
+    return p;
+}
+
+// A set of one or more parts, each written into the library when present.
+- (GMFileSet *)setOf:(GMProduct *)p os:(NSString *)os language:(NSString *)lang version:(NSString *)ver files:(NSArray<NSString *> *)names content:(NSArray<NSData *> *)contents
+{
+    GMGame *g = p.game;
+    GMFileSet *s = [self insert:@"FileSet"];
+    s.game = g;
+    s.kind = GMKindInstaller;
+    s.os = os;
+    s.key = [NSString stringWithFormat:@"%@-%@-%@-%@", p.title, os, lang, ver];
+    s.position = (int32_t)g.sets.count;
+    for (NSUInteger i = 0; i < names.count; i++) {
+        GMGameFile *f = [self insert:@"GameFile"];
+        f.product = p;
+        f.set = s;
+        f.os = os;
+        f.language = lang;
+        f.version = ver;
+        f.kind = GMKindInstaller;
+        f.part = (int16_t)i;
+        f.filename = names[i];
+        f.name = p.title;
+        f.resolvedAt = [NSDate date];
+        f.resolvedVersion = ver;
+        NSData *d = i < contents.count ? contents[i] : nil;
+        if (d) {
+            NSString *path = [NSString stringWithFormat:@"%@/%@/%@", _root, g.folderName, names[i]];
+            [[NSFileManager defaultManager] createDirectoryAtPath:[path stringByDeletingLastPathComponent] withIntermediateDirectories:YES attributes:nil error:NULL];
+            [d writeToFile:path atomically:YES];
+            f.bytes = (int64_t)d.length;
+            f.md5 = [GMMD5 hexOfData:d];
+            f.localStatus = GMFileOK;
+            f.localSize = f.bytes;
+        } else {
+            f.bytes = 1000;
+            f.md5 = @"0123456789abcdef0123456789abcdef";
+            f.localStatus = GMFileMissing;
+        }
+    }
+    return s;
+}
+
+@end
+
+// Runs Windows' steps as GOG's setups would register, in the stand-in
+// registry; an older setup stops at its license page when silent.
+@interface GMStandInRunner : NSObject <GMStepRunning>
+@property (nonatomic, strong) GMRegistry *registry;
+@property (nonatomic) BOOL olderSetup;
+@property (nonatomic) NSInteger runs;
+@end
+
+@implementation GMStandInRunner
+
+- (BOOL)run:(GMInstallStep *)st task:(GMInstallTask *)t exitCode:(int64_t *)code detached:(BOOL *)detached made:(GMInstalled **)made problem:(NSString **)problem
+{
+    _runs++;
+    *detached = NO;
+    *made = nil;
+    *code = 0;
+    if (st.method == GMMethodUninstaller) {
+        NSString *sk = [NSString stringWithFormat:@"%lld", (long long)st.regID];
+        [_registry setKey:[@"SOFTWARE\\GOG.com\\Games\\" stringByAppendingString:sk] values:nil];
+        [_registry setKey:[NSString stringWithFormat:@"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\%@_is1", sk] values:nil];
+        return YES;
+    }
+    if (_olderSetup && !st.window) {
+        GMWrite(st.log, @"Log opened.\nFailed to proceed to next wizard page; aborting.\n");
+        *code = 1;
+        return YES;
+    }
+    int64_t gid = t.plan.game.gogID;
+    int64_t rid = st.regID ?: st.kind == GMStepGame ? gid : gid + 10000 + (int64_t)[t.plan.steps indexOfObject:st];
+    NSString *sk = [NSString stringWithFormat:@"%lld", (long long)rid];
+    [[NSFileManager defaultManager] createDirectoryAtPath:st.dir withIntermediateDirectories:YES attributes:nil error:NULL];
+    NSString *un = [NSString stringWithFormat:@"%@/unins%03ld.exe", st.dir, (long)(st.kind == GMStepGame ? 0 : [t.plan.steps indexOfObject:st])];
+    GMWrite(un, @"MZ");
+    NSMutableDictionary *v = [@{ @"gameName": st.kind == GMStepGame ? t.plan.game.title : st.title, @"path": GMShownPath(st.dir), @"ver": st.version ?: @"1.0",
+                                 @"installer_language": st.inno ?: @"english", @"INSTALLDATE": [NSString stringWithFormat:@"run %ld", (long)_runs],
+                                 @"uninstallCommand": GMShownPath(un) } mutableCopy];
+    if (st.kind == GMStepDLC) v[@"dependsOn"] = [NSString stringWithFormat:@"%lld", (long long)gid];
+    [_registry setKey:[@"SOFTWARE\\GOG.com\\Games\\" stringByAppendingString:sk] values:v];
+    [_registry setKey:[NSString stringWithFormat:@"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\%@_is1", sk]
+               values:@{ @"UninstallString": [NSString stringWithFormat:@"\"%@\"", GMShownPath(un)], @"EstimatedSize": @(2048) }];
+    return YES;
+}
+
+@end
+
+@interface GMInstallTests : XCTestCase
+@end
+
+@implementation GMInstallTests
+
+- (void)testNamesArgumentsAndLanguages
+{
+    XCTAssertEqualObjects(GMInstallName(@"Baldur's Gate: Enhanced Edition™", @"bg"), @"Baldur's Gate - Enhanced Edition");
+    XCTAssertEqualObjects(GMInstallName(@"Æon Flux — “Übermensch”? Édition.", @"x"), @"AEon Flux - Ubermensch Edition");
+    XCTAssertEqualObjects(GMInstallName(@"™", @"the_slug"), @"the_slug");
+    XCTAssertEqualObjects(GMSetupArguments(@"C:/GOG Games/X", @"german", @"C:/logs/x-1.log", NO),
+                          @"/SP- /SILENT /SUPPRESSMSGBOXES /NORESTART /NOCLOSEAPPLICATIONS /DIR=\"C:\\GOG Games\\X\" /LANG=german /LOG=\"C:\\logs\\x-1.log\"");
+    XCTAssertEqualObjects(GMSetupArguments(@"C:/G", nil, @"C:/l.log", YES), @"/SP- /NORESTART /NOCLOSEAPPLICATIONS /DIR=\"C:\\G\" /LOG=\"C:\\l.log\"");
+    XCTAssertEqualObjects(GMUninstallerArguments(@"C:/l.log"), @"/SILENT /SUPPRESSMSGBOXES /NORESTART /LOG=\"C:\\l.log\"");
+    XCTAssertEqualObjects(GMExitCode(-1073740771), @"0xC000041D");
+    XCTAssertEqualObjects(GMExitCode(2), @"2");
+    XCTAssertTrue(GMInnoPathOK(@"C:/GOG Games/X"));
+    XCTAssertFalse(GMInnoPathOK(@"C:/GOG \"Games\""));
+    XCTAssertFalse(GMInnoPathOK(@"C:/GOG Games/"));
+    XCTAssertEqualObjects(GMLanguageInno(@"Deutsch"), @"german");
+    XCTAssertTrue(GMLanguageMatches(@"Deutsch", @"german", @"de-AT"));
+    XCTAssertFalse(GMLanguageMatches(@"español", @"spanish", @"es"));
+    XCTAssertTrue(GMLanguageMatches(@"español", @"spanish", @"es-ES"));
+    XCTAssertTrue(GMLanguageMatches(@"English", @"english", nil));
+    XCTAssertEqualObjects(GMInstallPath(@"C:\\GOG Games\\X\\"), @"C:/GOG Games/X");
+    XCTAssertTrue(GMPathUnder(@"C:/GOG Games/X/bin", @"C:/GOG Games/X"));
+    XCTAssertFalse(GMPathUnder(@"C:/GOG Games/Xy", @"C:/GOG Games/X"));
+}
+
+- (void)testRegistrations
+{
+    NSString *dir = GMInstallTemp(@"reg");
+    NSString *game = [dir stringByAppendingPathComponent:@"Glass Orchard"];
+    GMWrite([game stringByAppendingPathComponent:@"unins000.exe"], @"MZ");
+    GMWrite([game stringByAppendingPathComponent:@"unins001.exe"], @"MZ");
+    GMWrite([game stringByAppendingPathComponent:@"bin/orchard.exe"], @"MZ");
+    GMWrite([game stringByAppendingPathComponent:@"settings.exe"], @"MZ");
+    GMWrite([game stringByAppendingPathComponent:@"goggame-1005.info"],
+            @"\xef\xbb\xbf{\"playTasks\":[{\"type\":\"FileTask\",\"category\":\"tool\",\"name\":\"Settings\",\"path\":\"settings.exe\"},"
+            @"{\"type\":\"FileTask\",\"category\":\"game\",\"name\":\"Glass Orchard\",\"path\":\"bin\\\\orchard.exe\",\"arguments\":\"-w\"},"
+            @"{\"type\":\"FileTask\",\"name\":\"Escapes\",\"path\":\"..\\\\evil.exe\"},{\"type\":\"URLTask\",\"name\":\"Forum\",\"link\":\"x\"}]}");
+    NSString *galaxy = [dir stringByAppendingPathComponent:@"Galaxy/Games/Drowned Choir"];
+    [[NSFileManager defaultManager] createDirectoryAtPath:galaxy withIntermediateDirectories:YES attributes:nil error:NULL];
+    NSDictionary *keys = @{
+        @"SOFTWARE\\GOG.com\\GalaxyClient\\paths": @{ @"client": [dir stringByAppendingPathComponent:@"Galaxy"] },
+        @"SOFTWARE\\GOG.com\\Games\\1005": @{ @"GAMENAME": @"Glass Orchard", @"PATH": game, @"VER": @"1.1", @"installer_language": @"german",
+                                               @"lang_code": @"de-DE", @"uninstallCommand": [game stringByAppendingPathComponent:@"unins000.exe"],
+                                               @"SAVEGAMEFOLDER": [game stringByAppendingPathComponent:@"saves"] },
+        @"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\1005_is1": @{ @"UninstallString": [NSString stringWithFormat:@"\"%@\" /x", [game stringByAppendingPathComponent:@"unins000.exe"]], @"EstimatedSize": @(10) },
+        @"SOFTWARE\\GOG.com\\Games\\2001": @{ @"gameName": @"Orchard Soundtrack", @"path": game, @"ver": @"1.0", @"dependsOn": @"1005",
+                                               @"uninstallCommand": [game stringByAppendingPathComponent:@"unins001.exe"] },
+        @"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\2001_is1": @{ @"UninstallString": [NSString stringWithFormat:@"\"%@\"", [game stringByAppendingPathComponent:@"unins001.exe"]] },
+        @"SOFTWARE\\GOG.com\\Games\\1004": @{ @"gameName": @"Drowned Choir", @"path": galaxy, @"ver": @"2" },
+        @"SOFTWARE\\GOG.com\\Games\\1003": @{ @"gameName": @"Gone", @"path": [dir stringByAppendingPathComponent:@"nowhere"] },
+    };
+    NSString *file = [dir stringByAppendingPathComponent:@"registry.json"];
+    [[NSJSONSerialization dataWithJSONObject:keys options:0 error:NULL] writeToFile:file atomically:YES];
+    GMInstalls *ins = [GMInstalls fromRegistry:[GMRegistry standInAt:[NSURL fileURLWithPath:file]]];
+    XCTAssertTrue(ins.ok);
+    XCTAssertEqual(ins.list.count, 4u);
+    XCTAssertEqualObjects(ins.galaxyFolder, [GMInstallPath(dir) stringByAppendingString:@"/Galaxy/Games"]);
+    GMInstalled *g = [ins installedWithID:1005];
+    XCTAssertEqualObjects(g.name, @"Glass Orchard");
+    XCTAssertEqualObjects(g.version, @"1.1");
+    XCTAssertEqualObjects(g.language, @"german");
+    XCTAssertEqualObjects(g.code, @"de-DE");
+    XCTAssertEqual(g.size, 10240);
+    XCTAssertEqual(g.uninstallerNumber, 0);
+    XCTAssertEqual(g.origin, GMInstallOffline);
+    XCTAssertTrue(g.present);
+    XCTAssertEqual(g.programs.count, 2u, @"the tool and the game; not the one outside, nor the URL");
+    XCTAssertEqualObjects([g programFor:nil].name, @"Glass Orchard", @"no primary: the first game");
+    XCTAssertEqualObjects([g programFor:@{ @"name": @"Settings" }].name, @"Settings");
+    XCTAssertEqualObjects([g programFor:nil].args, @"-w");
+    XCTAssertEqual([ins dlcOf:1005].count, 1u);
+    XCTAssertEqual([ins dlcOf:1005].firstObject.uninstallerNumber, 1);
+    XCTAssertEqual([ins installedWithID:1004].origin, GMInstallGalaxy);
+    XCTAssertFalse([ins installedWithID:1003].present);
+    XCTAssertNil([ins installedWithID:1003].uninstaller);
+}
+
+- (void)testWindowsPlans
+{
+    GMFakeLibrary *lib = [GMFakeLibrary library];
+    XCTAssertNotNil(lib, @"no model: GM_MOMD");
+    if (!lib) return;
+    NSString *root = GMInstallTemp(@"games");
+    [lib.context performBlockAndWait:^{
+        GMGame *g = [lib gameWithID:1005 title:@"Glass Orchard: Part One" slug:@"glass_orchard"];
+        GMProduct *dlc = [lib dlcOf:g title:@"Orchard Soundtrack"];
+        GMProduct *dlc2 = [lib dlcOf:g title:@"Orchard Maps"];
+        NSData *exe = [@"MZ setup" dataUsingEncoding:NSUTF8StringEncoding], *bin = [@"bin" dataUsingEncoding:NSUTF8StringEncoding];
+        GMFileSet *de = [lib setOf:g.orderedProducts[0] os:@"windows" language:@"Deutsch" version:@"1.1" files:@[ @"setup_glass_orchard_1.1_de.exe", @"setup_glass_orchard_1.1_de-1.bin" ] content:@[ exe, bin ]];
+        GMFileSet *en = [lib setOf:g.orderedProducts[0] os:@"windows" language:@"English" version:@"1.1" files:@[ @"setup_glass_orchard_1.1.exe" ] content:@[ exe ]];
+        [lib setOf:dlc os:@"windows" language:@"Deutsch" version:@"1.0" files:@[ @"setup_orchard_soundtrack_de.exe" ] content:@[ exe ]];
+        [lib setOf:dlc2 os:@"windows" language:@"Deutsch" version:@"1.0" files:@[ @"setup_orchard_maps_de.exe" ] content:@[]];
+        [lib setOf:g.orderedProducts[0] os:@"linux" language:@"English" version:@"1.1" files:@[ @"glass_orchard_1_1.sh" ] content:@[ exe ]];
+
+        GMInstallRequest *q = [[GMInstallRequest alloc] init];
+        q.os = @"windows";
+        q.game = g;
+        q.languages = @[ @"Deutsch" ];
+        q.root = root;
+        q.keep = @[ lib.root ];
+        GMInstalls *none = [GMInstalls fromRecord:[NSURL fileURLWithPath:[root stringByAppendingPathComponent:@"none.json"]]];
+        GMInstallPlan *p = [GMInstallPlan planFor:q installs:none];
+        XCTAssertNil(p.refusal);
+        XCTAssertEqualObjects(p.target, [root stringByAppendingString:@"/Glass Orchard - Part One"]);
+        XCTAssertEqual(p.steps.count, 2u, @"the game and its downloaded DLC in German");
+        XCTAssertEqual(p.steps[0].set, de);
+        XCTAssertEqualObjects(p.steps[0].inno, @"german");
+        XCTAssertEqual(p.steps[0].parts, 2);
+        XCTAssertEqual(p.steps[1].kind, GMStepDLC);
+        XCTAssertEqual(p.steps[1].method, GMMethodInno);
+        XCTAssertTrue([p.notes containsObject:@"1 DLC isn't downloaded, and won't be installed."], @"%@", p.notes);
+
+        q.languages = @[ @"français" ];
+        XCTAssertEqual([GMInstallPlan planFor:q installs:none].steps[0].set, en, @"no French: English");
+
+        q.root = [lib.root stringByAppendingString:@"/games"];
+        XCTAssertEqualObjects([GMInstallPlan planFor:q installs:none].refusal, ([NSString stringWithFormat:@"the install folder can't hold %@, or be in it", GMShownPath(lib.root)]));
+        q.root = root;
+
+        q.set = [g.orderedSets lastObject];
+        XCTAssertEqualObjects([GMInstallPlan planFor:q installs:none].refusal, @"it's an installer for Linux");
+        q.set = nil;
+
+        // Installed: German 1.0, with its soundtrack
+        NSString *dir = [root stringByAppendingString:@"/Glass Orchard - Part One"];
+        GMWrite([dir stringByAppendingPathComponent:@"unins000.exe"], @"MZ");
+        GMWrite([dir stringByAppendingPathComponent:@"unins001.exe"], @"MZ");
+        NSDictionary *keys = @{
+            @"SOFTWARE\\GOG.com\\Games\\1005": @{ @"gameName": @"Glass Orchard", @"path": dir, @"ver": @"1.0", @"installer_language": @"german", @"lang_code": @"de-DE",
+                                                   @"uninstallCommand": [dir stringByAppendingPathComponent:@"unins000.exe"], @"SAVEGAMEFOLDER": [dir stringByAppendingPathComponent:@"saves"] },
+            @"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\1005_is1": @{ @"UninstallString": [NSString stringWithFormat:@"\"%@\"", [dir stringByAppendingPathComponent:@"unins000.exe"]] },
+            @"SOFTWARE\\GOG.com\\Games\\3001": @{ @"gameName": @"Orchard Soundtrack", @"path": dir, @"ver": @"0.9", @"dependsOn": @"1005",
+                                                   @"uninstallCommand": [dir stringByAppendingPathComponent:@"unins001.exe"] },
+            @"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\3001_is1": @{ @"UninstallString": [NSString stringWithFormat:@"\"%@\"", [dir stringByAppendingPathComponent:@"unins001.exe"]] },
+        };
+        NSString *file = [root stringByAppendingPathComponent:@"registry.json"];
+        [[NSJSONSerialization dataWithJSONObject:keys options:0 error:NULL] writeToFile:file atomically:YES];
+        GMInstalls *ins = [GMInstalls fromRegistry:[GMRegistry standInAt:[NSURL fileURLWithPath:file]]];
+        q.languages = @[ @"Deutsch" ];
+        XCTAssertEqualObjects([GMInstallPlan planFor:q installs:ins].refusal, ([NSString stringWithFormat:@"it's already installed in %@", GMShownPath(dir)]));
+
+        BOOL upgrade = NO;
+        XCTAssertEqual([GMInstallPlan upgradeSetOf:g over:[ins installedWithID:1005] os:@"windows" upgrade:&upgrade], de);
+        XCTAssertTrue(upgrade);
+        q.mode = GMPlanUpgrade;
+        GMInstallPlan *up = [GMInstallPlan planFor:q installs:ins];
+        XCTAssertNil(up.refusal);
+        XCTAssertEqual(up.mode, GMPlanUpgrade);
+        XCTAssertEqual(up.steps.count, 2u, @"the game, and the soundtrack at another version");
+        XCTAssertEqual(up.steps[0].regID, 1005);
+        XCTAssertEqual(up.steps[1].regID, 3001);
+
+        q.mode = GMPlanUninstall;
+        GMInstallPlan *un = [GMInstallPlan planFor:q installs:ins];
+        XCTAssertNil(un.refusal);
+        XCTAssertEqual(un.steps.count, 2u);
+        XCTAssertEqual(un.steps[0].regID, 3001, @"the DLC first");
+        XCTAssertEqual(un.steps[1].method, GMMethodUninstaller);
+        XCTAssertTrue([un.warning containsString:@"answer Yes to keep them"]);
+        q.keep = @[ lib.root, [dir stringByAppendingString:@"/library"] ];
+        XCTAssertNotNil([GMInstallPlan planFor:q installs:ins].refusal, @"it holds the library");
+    }];
+}
+
+- (void)testPlatformPlans
+{
+    GMFakeLibrary *lib = [GMFakeLibrary library];
+    if (!lib) return;
+    [lib.context performBlockAndWait:^{
+        NSData *d = [@"x" dataUsingEncoding:NSUTF8StringEncoding];
+        GMGame *g = [lib gameWithID:7 title:@"Seven" slug:@"seven"];
+        [lib setOf:g.orderedProducts[0] os:@"windows" language:@"English" version:@"1" files:@[ @"setup_seven.exe" ] content:@[ d ]];
+        GMGame *m = [lib gameWithID:8 title:@"Eight" slug:@"eight"];
+        [lib setOf:m.orderedProducts[0] os:@"mac" language:@"English" version:@"1" files:@[ @"eight.pkg" ] content:@[ d ]];
+        [lib setOf:m.orderedProducts[0] os:@"linux" language:@"English" version:@"1" files:@[ @"eight.sh" ] content:@[ d ]];
+        GMInstalls *none = [GMInstalls fromRecord:[NSURL fileURLWithPath:[GMInstallTemp(@"rec") stringByAppendingPathComponent:@"r.json"]]];
+
+        GMInstallRequest *q = [[GMInstallRequest alloc] init];
+        q.os = @"linux";
+        q.game = g;
+        q.root = GMInstallTemp(@"lg");
+        XCTAssertEqualObjects([GMInstallPlan planFor:q installs:none].refusal, @"GOG lists only Windows installers for it: turn on Lutris in Preferences to hand those to it");
+        q.lutris = YES;
+        GMInstallPlan *p = [GMInstallPlan planFor:q installs:none];
+        XCTAssertNil(p.refusal);
+        XCTAssertEqual(p.steps[0].method, GMMethodLutris);
+        q.game = m;
+        XCTAssertEqual([GMInstallPlan planFor:q installs:none].steps[0].method, GMMethodShell, @"a Linux installer before Lutris");
+        q.os = @"mac";
+        XCTAssertEqual([GMInstallPlan planFor:q installs:none].steps[0].method, GMMethodPackage);
+        q.game = g;
+        XCTAssertEqualObjects([GMInstallPlan planFor:q installs:none].refusal, @"GOG lists no macOS installer for it");
+    }];
+}
+
+- (void)testWindowsTask
+{
+    GMFakeLibrary *lib = [GMFakeLibrary library];
+    if (!lib) return;
+    NSString *root = GMInstallTemp(@"wt");
+    NSString *file = [root stringByAppendingPathComponent:@"registry.json"];
+    [lib.context performBlockAndWait:^{
+        GMGame *g = [lib gameWithID:1005 title:@"Glass Orchard" slug:@"glass_orchard"];
+        GMProduct *dlc = [lib dlcOf:g title:@"Orchard Soundtrack"];
+        NSData *exe = [@"MZ setup" dataUsingEncoding:NSUTF8StringEncoding];
+        [lib setOf:g.orderedProducts[0] os:@"windows" language:@"English" version:@"1.1" files:@[ @"setup_glass_orchard_1.1.exe" ] content:@[ exe ]];
+        [lib setOf:dlc os:@"windows" language:@"English" version:@"1.0" files:@[ @"setup_orchard_soundtrack.exe" ] content:@[ exe ]];
+        GMRegistry *reg = [GMRegistry standInAt:[NSURL fileURLWithPath:file]];
+        GMStandInRunner *runner = [[GMStandInRunner alloc] init];
+        runner.registry = reg;
+        runner.olderSetup = YES;
+
+        GMInstallRequest *q = [[GMInstallRequest alloc] init];
+        q.os = @"windows";
+        q.game = g;
+        q.root = [root stringByAppendingString:@"/games"];
+        q.keep = @[ lib.root ];
+        GMInstalls *(^read)(void) = ^GMInstalls * { return [GMInstalls fromRegistry:[GMRegistry standInAt:[NSURL fileURLWithPath:file]]]; };
+        GMInstallPlan *p = [GMInstallPlan planFor:q installs:read()];
+        GMInstallTask *t = [[GMInstallTask alloc] initWithPlan:p request:q installs:read() source:[[GMFolderSource alloc] initWithLibrary:lib.root]];
+        t.runner = runner;
+        t.readInstalls = read;
+        t.logsFolder = [root stringByAppendingString:@"/logs"];
+        XCTAssertTrue([t prepareVerifying:YES], @"%@ %@", p.refusal, t.failure);
+        XCTAssertEqualObjects(p.steps[0].program, ([NSString stringWithFormat:@"%@/glass_orchard/setup_glass_orchard_1.1.exe", lib.root]));
+        [t run];
+        XCTAssertEqual(t.done, 2);
+        XCTAssertEqual(t.failed, 0);
+        XCTAssertTrue(p.steps[0].window, @"the older setup went again with its window");
+        XCTAssertEqual(runner.runs, 4);
+        GMInstalls *after = read();
+        XCTAssertNotNil([after installedWithID:1005]);
+        XCTAssertEqual([after dlcOf:1005].count, 1u);
+
+        q.mode = GMPlanUninstall;
+        GMInstallPlan *un = [GMInstallPlan planFor:q installs:after];
+        XCTAssertNil(un.refusal);
+        GMInstallTask *u = [[GMInstallTask alloc] initWithPlan:un request:q installs:after source:[[GMFolderSource alloc] initWithLibrary:lib.root]];
+        u.runner = runner;
+        u.readInstalls = read;
+        u.logsFolder = t.logsFolder;
+        XCTAssertTrue([u prepareVerifying:YES], @"%@", un.refusal);
+        [u run];
+        XCTAssertEqual(u.done, 2);
+        XCTAssertEqual(read().list.count, 0u);
+        XCTAssertEqualObjects(un.left, un.target, @"the uninstaller leaves the folder");
+    }];
+}
+
+// A GOG Linux installer as it is built: a script with a zip behind it.
+- (void)testServerSource
+{
+    GMFakeLibrary *lib = [GMFakeLibrary library];
+    if (!lib) return;
+    NSString *served = GMInstallTemp(@"srv");
+    NSString *filesDir = [served stringByAppendingPathComponent:@"files"];
+    [[NSFileManager defaultManager] createDirectoryAtPath:filesDir withIntermediateDirectories:YES attributes:nil error:NULL];
+    NSTask *http = [[NSTask alloc] init];
+    http.launchPath = [GMProcess toolNamed:@"python3"];
+    if (!http.launchPath) {
+        XCTFail(@"python3 isn't installed");
+        return;
+    }
+    NSString *script = @"import functools,http.server,sys\n"
+                       @"h=functools.partial(http.server.SimpleHTTPRequestHandler,directory=sys.argv[1])\n"
+                       @"s=http.server.HTTPServer(('127.0.0.1',0),h)\n"
+                       @"print(s.server_port,flush=True)\n"
+                       @"s.serve_forever()";
+    http.arguments = @[ @"-c", script, served ];
+    NSPipe *pipe = [NSPipe pipe];
+    http.standardOutput = pipe;
+    http.standardError = [NSFileHandle fileHandleWithNullDevice];
+    [http launch];
+    NSString *line = [[NSString alloc] initWithData:[pipe.fileHandleForReading availableData] encoding:NSUTF8StringEncoding];
+    NSURL *server = [NSURL URLWithString:[NSString stringWithFormat:@"http://127.0.0.1:%d/", line.intValue]];
+    NSString *work = GMInstallTemp(@"fetch");
+    [lib.context performBlockAndWait:^{
+        GMGame *g = [lib gameWithID:1006 title:@"Tin Lantern" slug:@"tin_lantern"];
+        NSData *a = [@"first part" dataUsingEncoding:NSUTF8StringEncoding], *b = [@"second part" dataUsingEncoding:NSUTF8StringEncoding];
+        GMFileSet *set = [lib setOf:g.orderedProducts[0] os:@"windows" language:@"English" version:@"2.0"
+                              files:@[ @"setup_tin_lantern_2.0.exe", @"setup_tin_lantern_2.0-1.bin" ] content:@[ a, b ]];
+        for (GMGameFile *f in set.orderedMembers)
+            [[NSFileManager defaultManager] copyItemAtPath:[NSString stringWithFormat:@"%@/tin_lantern/%@", lib.root, f.filename]
+                                                    toPath:[filesDir stringByAppendingPathComponent:f.id] error:NULL];
+        __block NSInteger asked = 0;
+        GMServerSource *source = [[GMServerSource alloc] initWithServer:server authorize:^BOOL(NSMutableURLRequest *req, BOOL refresh) {
+            asked++;
+            return YES;
+        }];
+        NSString *program = nil, *problem = nil;
+        NSInteger unchecked = -1;
+        __block int64_t last = 0;
+        NSString *into = [work stringByAppendingPathComponent:@"one"];
+        NSString *folder = [source partsOf:set into:into program:&program verify:^BOOL { return YES; } unchecked:&unchecked
+                                  progress:^(int64_t done, int64_t total) { last = done; } stop:nil problem:&problem];
+        XCTAssertEqualObjects(folder, into, @"%@", problem);
+        XCTAssertEqualObjects(program, [into stringByAppendingPathComponent:@"setup_tin_lantern_2.0.exe"]);
+        XCTAssertEqualObjects([NSData dataWithContentsOfFile:[into stringByAppendingPathComponent:@"setup_tin_lantern_2.0-1.bin"]], b);
+        XCTAssertEqual(unchecked, 0);
+        XCTAssertEqual(last, set.bytes);
+        XCTAssertEqual(asked, 2);
+
+        set.orderedMembers[1].md5 = @"0123456789abcdef0123456789abcdef";
+        program = nil;
+        problem = nil;
+        XCTAssertNil([source partsOf:set into:[work stringByAppendingPathComponent:@"two"] program:&program verify:^BOOL { return YES; } unchecked:&unchecked progress:nil stop:nil problem:&problem]);
+        XCTAssertTrue([problem containsString:@"doesn't match GOG's MD5"], @"%@", problem);
+        XCTAssertNil(program);
+        XCTAssertNotNil([source partsOf:set into:[work stringByAppendingPathComponent:@"three"] program:&program verify:^BOOL { return NO; } unchecked:&unchecked progress:nil stop:nil problem:&problem]);
+        XCTAssertEqual(unchecked, 2);
+
+        [[NSFileManager defaultManager] removeItemAtPath:[filesDir stringByAppendingPathComponent:set.orderedMembers[0].id] error:NULL];
+        program = nil;
+        XCTAssertNil([source partsOf:set into:[work stringByAppendingPathComponent:@"four"] program:&program verify:^BOOL { return YES; } unchecked:&unchecked progress:nil stop:nil problem:&problem]);
+        XCTAssertTrue([problem containsString:@"isn't in the server's library"], @"%@", problem);
+
+        GMServerSource *signedOut = [[GMServerSource alloc] initWithServer:server authorize:^BOOL(NSMutableURLRequest *req, BOOL refresh) { return NO; }];
+        program = nil;
+        XCTAssertNil([signedOut partsOf:set into:[work stringByAppendingPathComponent:@"five"] program:&program verify:^BOOL { return YES; } unchecked:&unchecked progress:nil stop:nil problem:&problem]);
+        XCTAssertTrue([problem containsString:@"sign in again"], @"%@", problem);
+    }];
+    [http terminate];
+    [http waitUntilExit];
+}
+
+static NSData *GMFakeShellInstaller(NSString *dir)
+{
+    NSString *zip = [dir stringByAppendingPathComponent:@"payload.zip"];
+    NSString *py = [NSString stringWithFormat:@"import zipfile\nz = zipfile.ZipFile(%@, 'w')\n"
+                                              @"z.writestr('scripts/mojosetup.lua', 'x')\n"
+                                              @"i = zipfile.ZipInfo('data/noarch/start.sh'); i.external_attr = 0o755 << 16; z.writestr(i, '#!/bin/sh\\n')\n"
+                                              @"z.writestr('data/noarch/game/data.bin', 'game data')\n"
+                                              @"z.writestr('data/noarch/gameinfo', 'Glass Orchard\\n1.1\\n')\nz.close()\n",
+                                              [NSString stringWithFormat:@"'%@'", zip]];
+    NSString *out = nil;
+    [GMProcess tool:[GMProcess toolNamed:@"python3"] ?: @"/usr/bin/python3" arguments:@[ @"-c", py ] output:&out];
+    NSMutableData *d = [[@"#!/bin/sh\n# This script was generated using Makeself\nexit 0\n" dataUsingEncoding:NSUTF8StringEncoding] mutableCopy];
+    NSData *z = [NSData dataWithContentsOfFile:zip];
+    if (!z) return nil;
+    [d appendData:z];
+    return d;
+}
+
+- (void)testUnpackedTask
+{
+    GMFakeLibrary *lib = [GMFakeLibrary library];
+    if (!lib) return;
+    if (![GMProcess toolNamed:@"unzip"]) {
+        XCTFail(@"unzip isn't installed");
+        return;
+    }
+    NSString *root = GMInstallTemp(@"ut");
+    NSData *sh = GMFakeShellInstaller(root);
+    XCTAssertNotNil(sh, @"the fake installer couldn't be made (python3)");
+    if (!sh) return;
+    NSURL *record = [NSURL fileURLWithPath:[root stringByAppendingPathComponent:@"installs.json"]];
+    [lib.context performBlockAndWait:^{
+        GMGame *g = [lib gameWithID:1005 title:@"Glass Orchard" slug:@"glass_orchard"];
+        [lib setOf:g.orderedProducts[0] os:@"linux" language:@"English" version:@"1.1" files:@[ @"glass_orchard_1_1.sh" ] content:@[ sh ]];
+        GMInstallRequest *q = [[GMInstallRequest alloc] init];
+        q.os = @"linux";
+        q.game = g;
+        q.root = [root stringByAppendingString:@"/GOG Games"];
+        q.keep = @[ lib.root ];
+        GMInstalls *(^read)(void) = ^GMInstalls * { return [GMInstalls fromRecord:record]; };
+        GMInstallPlan *p = [GMInstallPlan planFor:q installs:read()];
+        XCTAssertNil(p.refusal);
+        GMInstallTask *t = [[GMInstallTask alloc] initWithPlan:p request:q installs:read() source:[[GMFolderSource alloc] initWithLibrary:lib.root]];
+        t.readInstalls = read;
+        t.recordFile = record;
+        t.logsFolder = [root stringByAppendingString:@"/logs"];
+        XCTAssertTrue([t prepareVerifying:YES], @"%@", p.refusal);
+        [t run];
+        XCTAssertEqual(t.done, 1, @"%@", p.steps[0].note);
+        NSString *dir = [root stringByAppendingString:@"/GOG Games/Glass Orchard"];
+        XCTAssertTrue([[NSFileManager defaultManager] fileExistsAtPath:[dir stringByAppendingPathComponent:@"game/data.bin"]]);
+        GMInstalled *in = [read() installedWithID:1005];
+        XCTAssertEqual(in.origin, GMInstallUnpacked);
+        XCTAssertEqualObjects(in.version, @"1.1");
+        XCTAssertEqualObjects([in programFor:nil].path, [dir stringByAppendingPathComponent:@"start.sh"]);
+
+        q.mode = GMPlanReinstall;
+        GMInstallPlan *re = [GMInstallPlan planFor:q installs:read()];
+        XCTAssertNil(re.refusal);
+        XCTAssertEqual(re.mode, GMPlanReinstall);
+
+        q.mode = GMPlanUninstall;
+        GMInstallPlan *un = [GMInstallPlan planFor:q installs:read()];
+        XCTAssertNil(un.refusal);
+        XCTAssertEqual(un.steps[0].method, GMMethodRemove);
+        GMInstallTask *u = [[GMInstallTask alloc] initWithPlan:un request:q installs:read() source:[[GMFolderSource alloc] initWithLibrary:lib.root]];
+        u.readInstalls = read;
+        u.recordFile = record;
+        u.logsFolder = t.logsFolder;
+        XCTAssertTrue([u prepareVerifying:YES], @"%@", un.refusal);
+        [u run];
+        XCTAssertEqual(u.done, 1, @"%@", un.steps[0].note);
+        XCTAssertFalse([[NSFileManager defaultManager] fileExistsAtPath:dir]);
+        XCTAssertEqual(read().list.count, 0u);
+    }];
+}
+
+#ifdef __APPLE__
+- (void)testPackageTask
+{
+    GMFakeLibrary *lib = [GMFakeLibrary library];
+    if (!lib) return;
+    NSString *root = GMInstallTemp(@"pk");
+    NSString *payload = [root stringByAppendingPathComponent:@"payload"];
+    GMWrite([payload stringByAppendingPathComponent:@"Eight.app/Contents/MacOS/Eight"], @"#!/bin/sh\n");
+    NSString *pkg = [root stringByAppendingPathComponent:@"eight.pkg"];
+    NSString *out = nil;
+    NSArray *args = @[ @"--root", payload, @"--install-location", @"/Applications", @"--identifier", @"com.gog.eight", @"--version", @"1", pkg ];
+    int built = [GMProcess tool:@"/usr/bin/pkgbuild" arguments:args output:&out];
+    XCTAssertEqual(built, 0, @"%@", out);
+    NSURL *record = [NSURL fileURLWithPath:[root stringByAppendingPathComponent:@"installs.json"]];
+    [lib.context performBlockAndWait:^{
+        GMGame *g = [lib gameWithID:8 title:@"Eight" slug:@"eight"];
+        [lib setOf:g.orderedProducts[0] os:@"mac" language:@"English" version:@"1" files:@[ @"eight.pkg" ] content:@[ [NSData dataWithContentsOfFile:pkg] ]];
+        GMInstallRequest *q = [[GMInstallRequest alloc] init];
+        q.os = @"mac";
+        q.game = g;
+        q.root = [root stringByAppendingString:@"/Apps"];
+        GMInstalls *(^read)(void) = ^GMInstalls * { return [GMInstalls fromRecord:record]; };
+        GMInstallPlan *p = [GMInstallPlan planFor:q installs:read()];
+        GMInstallTask *t = [[GMInstallTask alloc] initWithPlan:p request:q installs:read() source:[[GMFolderSource alloc] initWithLibrary:lib.root]];
+        t.readInstalls = read;
+        t.recordFile = record;
+        t.logsFolder = [root stringByAppendingString:@"/logs"];
+        XCTAssertTrue([t prepareVerifying:YES], @"%@", p.refusal);
+        [t run];
+        XCTAssertEqual(t.done, 1, @"%@", p.steps[0].note);
+        GMInstalled *in = [read() installedWithID:8];
+        XCTAssertEqualObjects([in programFor:nil].path, [root stringByAppendingString:@"/Apps/Eight/Eight.app"]);
+    }];
+}
+#endif
+
+@end

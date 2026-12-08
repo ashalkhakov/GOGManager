@@ -105,10 +105,7 @@ static BOOL GMMemberFold(NSArray<NSString *> *set, NSString *s)
     NSManagedObjectContext *ctx = library.context;
     NSMutableSet *ignore = [NSMutableSet set];
     for (GMIgnore *i in [ctx executeFetchRequest:[NSFetchRequest fetchRequestWithEntityName:@"Ignore"] error:NULL]) [ignore addObject:i.key];
-    NSMutableArray *langs = [NSMutableArray array];
-    for (NSString *l in [s.languages componentsSeparatedByString:@","]) {
-        if (GMTrim(l).length) [langs addObject:GMTrim(l)];
-    }
+    NSArray *langs = s.languageList;
     BOOL named = library.named;
     int counts[GMViewCount] = { 0 };
 
@@ -298,10 +295,20 @@ static BOOL GMMemberFold(NSArray<NSString *> *set, NSString *s)
 
 + (NSArray<GMGame *> *)gamesInView:(GMViewKind)view search:(NSString *)search library:(GMLibrary *)library
 {
+    return [self gamesInView:view search:search among:library.games];
+}
+
++ (NSArray<GMGame *> *)gamesInView:(GMViewKind)view search:(NSString *)search among:(NSArray<GMGame *> *)games
+{
+    return [self games:games search:search passing:^BOOL(GMGame *g) { return (g.views >> view) & 1; }];
+}
+
++ (NSArray<GMGame *> *)games:(NSArray<GMGame *> *)games search:(NSString *)search passing:(BOOL (^)(GMGame *))test
+{
     NSString *q = GMTrim(search ?: @"");
     NSMutableArray *r = [NSMutableArray array];
-    for (GMGame *g in library.games) {
-        if (!((g.views >> view) & 1)) continue;
+    for (GMGame *g in games) {
+        if (!test(g)) continue;
         if (q.length && [g.title rangeOfString:q options:NSCaseInsensitiveSearch].location == NSNotFound &&
             [g.slug rangeOfString:q options:NSCaseInsensitiveSearch].location == NSNotFound) {
             continue;

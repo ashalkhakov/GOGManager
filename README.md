@@ -20,9 +20,10 @@ Objective-C, split in two:
   Docker on a home server, beside a NAS, or on your own computer. It signs
   in to GOG, syncs your library, scans the folder and downloads.
 - **The app** (macOS, Linux, Windows) connects to the server over your
-  network. It shows your library and tells the server what to do. The
-  one thing it fetches itself is each game's icon, from GOG's image
-  servers, kept in your caches folder.
+  network. It shows your library and tells the server what to do, and
+  installs games on the computer it runs on, from the server's installers.
+  The one thing it fetches from GOG itself is each game's icon, from GOG's
+  image servers, kept in your caches folder.
 
 There is a command line (`gogmanager`) too, which needs no server.
 
@@ -46,6 +47,13 @@ There is a command line (`gogmanager`) too, which needs no server.
 - **Tidies up when asked.** Old installers that a newer set replaces are
   listed, and you can move them to the bin once the game has been checked
   with GOG again.
+- **Installs games from your installers.** The app fetches a game's
+  installers from the server, checks them, and installs it: on Windows by
+  running GOG's installer, on Linux and macOS by unpacking a native one
+  (`.sh`, `.pkg`, `.dmg`; on Linux, `.sh` needs `unzip`). On Linux, a game
+  with only Windows installers can be handed to Lutris. Upgrade, uninstall and play from the library;
+  the Installed view lists what is installed here, and each game shows
+  which of your computers have it.
 - **Reorganizes a folder kept by hand.** If your installers are loose,
   or in folders named your own way, Library → Reorganize Library… moves
   each into its game's folder, after showing you the plan. A file stays
@@ -129,6 +137,9 @@ provider ([docs/SERVER.md](docs/SERVER.md#signing-in-with-keycloak-or-another-op
     gogmanager allow --yes           # let it change the folder
     gogmanager fetch updates missing
     gogmanager recycle old           # old installers into the bin (--yes)
+    gogmanager install GAME --yes    # install a game (its slug or id) from the folder
+    gogmanager installed             # what is installed on this computer
+    gogmanager run GAME              # play it
 
 `gogmanager help` lists every command.
 

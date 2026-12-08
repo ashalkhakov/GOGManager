@@ -53,6 +53,9 @@ FOUNDATION_EXPORT BOOL GMCategoryFetchable(GMCategory c);
 
 // The games a view lists, after a search (title or slug, any case), by title.
 + (NSArray<GMGame *> *)gamesInView:(GMViewKind)view search:(nullable NSString *)search library:(GMLibrary *)library;
++ (NSArray<GMGame *> *)gamesInView:(GMViewKind)view search:(nullable NSString *)search among:(NSArray<GMGame *> *)games;
+// The games that pass, after a search, by title.
++ (NSArray<GMGame *> *)games:(NSArray<GMGame *> *)games search:(nullable NSString *)search passing:(BOOL (^)(GMGame *game))test;
 
 // What the view's action takes from games: Update all (Updates) or
 // Download all missing (Missing).

@@ -8,7 +8,7 @@ structure is not. Foundation does what magog wrote itself (JSON, HTTP,
 threads, files), and the library lives in Core Data rather than in
 magog's cache of JSON files.
 
-Ported from magog 6bb09c9.
+Ported from magog d148757.
 
 ## Architecture
 
@@ -23,10 +23,13 @@ Ported from magog 6bb09c9.
                operations as OData actions; sign-in optional (JWT, as
                LogBook's).
     Tool/      gogmanager: the command line over a store of its own
-               (magog's commands: login, sync, scan, status, fetch...).
+               (magog's commands: login, sync, scan, status, fetch,
+               install, run...).
     AppKit/    GOGManager.app: the desktop app, a client of a server
                (ODataIncrementalStore over the same model); GOG sign-in
-               through the browser and the clipboard, handed to the server.
+               through the browser and the clipboard, handed to the server;
+               games installed on the machine it runs on, their installers
+               fetched from the server.
     Docker/    the server's image, FROM scratch, /data a volume holding
                the store, the token and the installers folder.
 
@@ -48,8 +51,10 @@ Ported from magog 6bb09c9.
 | engine.cpp, mailbox.cpp, jobs.cpp, queue.cpp | GMQueue on GCD; QueueItem and Download entities | done |
 | sched.cpp, place.cpp (ImGui frames, window placement) | not needed: AppKit | |
 | config.cpp | Settings, Library, Alias, Ignore entities; GMEngine | done |
+| installs.cpp | GMInstalls, GMInstalled, GMRegistry: what is installed here (GOG's registrations on Windows, GOGManager's record elsewhere); GMInstall, GMMachine: each machine's installs, reported to the server | done |
+| install.cpp | GMInstallPlan, GMInstallTask: install, uninstall, upgrade, reinstall; GMServerSource: the installers from the server; GMProcess: a setup and what it starts (a job object on Windows) | done |
 | commands.cpp, cli.cpp | Tool/GMTool.m: `gogmanager` (Tests/cli-check.sh) | done |
-| gui*.cpp, ui.cpp, theme, fonts, image, wuffs | AppKit/ with XIBs (written by Scripts/xibgen.py, checked against the 2014 HIG by Tests/hig-check.py), a library window with a sidebar, over the server (Tests/app-check.sh) | done |
+| gui*.cpp, ui.cpp, theme, fonts, image, wuffs | AppKit/ with XIBs (the install dialog: GMInstallSheetController; GMInstaller behind it) (written by Scripts/xibgen.py, checked against the 2014 HIG by Tests/hig-check.py), a library window with a sidebar, over the server (Tests/app-check.sh) | done |
 | jobs.cpp: icons (JOB_ICON) | AppKit/GMIconCache: each game's icon, from GOG's image servers only, kept in the user's caches folder; GMIconTitleCell draws it beside the title | done |
 | faults.cpp, fixture.cpp, selftest.cpp, test/*.cpp | Tests/: GMCoreTests.m (XCTest), serve-check.py, the fake GOG (fake-gog.py) | done |
 
@@ -66,6 +71,17 @@ Ported from magog 6bb09c9.
   CDN's ETag, which is the file's MD5.
 - The rolling refresh (a thirtieth of records each sync) and the update
   marks (docs/gog-notes.md).
+
+## Not as magog, on purpose
+
+- Installers are fetched from the server (`GET /files/<id>`, with the
+  app's sign-in) and checked against GOG's MD5 as they arrive: the app
+  need not see the installers folder.
+- Each machine reports its installs to the server (ReportInstalls), so
+  every machine shows where a game is installed.
+- Off Windows, a game installs only from a native installer, unpacked:
+  Linux's `.sh`, macOS's `.pkg` and `.dmg`. On Linux, a game with only
+  Windows installers can be handed to Lutris instead.
 
 ## Not ported (yet)
 

@@ -258,15 +258,20 @@ static GMHTTPDelegate *GMDelegate;
 
 + (GMHTTPResponse *)run:(NSURLRequest *)request call:(GMHTTPCall *)call cancel:(GMCancel *)cancel
 {
+    return [self run:request call:call plain:NO cancel:cancel];
+}
+
++ (GMHTTPResponse *)run:(NSURLRequest *)request call:(GMHTTPCall *)call plain:(BOOL)plain cancel:(GMCancel *)cancel
+{
     call.response = [[GMHTTPResponse alloc] init];
     call.done = [[NSCondition alloc] init];
-    if (![request.URL.scheme isEqual:@"https"]) {
+    if (![request.URL.scheme isEqual:@"https"] && !(plain && [request.URL.scheme isEqual:@"http"])) {
         call.response.kind = GMHTTPInvalid;
         call.response.error = @"only https";
         return call.response;
     }
     call.original = request.URL;
-    NSURLSessionDataTask *task = [[self session] dataTaskWithRequest:[self routed:request]];
+    NSURLSessionDataTask *task = [[self session] dataTaskWithRequest:plain ? request : [self routed:request]];
     @synchronized(GMDelegate) {
         GMDelegate.calls[@(task.taskIdentifier)] = call;
     }
@@ -302,6 +307,13 @@ static GMHTTPDelegate *GMDelegate;
     GMHTTPCall *call = [[GMHTTPCall alloc] init];
     call.sink = sink;
     return [self run:request call:call cancel:cancel];
+}
+
++ (GMHTTPResponse *)requestOfServer:(NSURLRequest *)request sink:(GMHTTPSink)sink cancel:(GMCancel *)cancel
+{
+    GMHTTPCall *call = [[GMHTTPCall alloc] init];
+    call.sink = sink;
+    return [self run:request call:call plain:YES cancel:cancel];
 }
 
 + (NSMutableURLRequest *)requestFor:(NSString *)url method:(NSString *)method

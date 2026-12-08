@@ -5,7 +5,10 @@
 // This is free and unencumbered software released into the public domain.
 
 #import "GMEngine.h"
+#import "GMChecksum.h"
 #import "GMScan.h"
+#import "GMInstallTask.h"
+#import "GMLanguages.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -40,6 +43,21 @@ static void usage(void)
           "  ignore KEY           leave a game (g:ID) or file out of updates (--undo)\n"
           "  alias [FOLDER GAME]  list folders matching no game, or confirm FOLDER\n"
           "                       as GAME's (slug or id); --undo forgets it\n"
+          "  installed            the games installed here from the library (--all:\n"
+          "                       every registration, DLCs and Galaxy's too)\n"
+          "  run GAME [N]         play an installed game: its default program, or\n"
+          "                       program N; --list lists them, --remember makes N\n"
+          "                       its default\n"
+          "  install SEL          install a game (slug or id) with its downloaded DLC,\n"
+          "                       or one installer (a file name); --dir DIR puts it\n"
+          "                       in DIR; --window shows each Windows installer's\n"
+          "                       window from the start; --lutris hands a Windows\n"
+          "                       game to Lutris (Linux); --yes does it\n"
+          "  uninstall GAME       uninstall a game and its DLC; --yes does it\n"
+          "  upgrade GAME...      install GOG's installer over each install, in its\n"
+          "                       folder, with its DLC (all: each game with an\n"
+          "                       upgrade ready); --window as for install; --yes\n"
+          "                       does it, in turn\n"
           "  version              print the version\n"
           "options:\n"
           "  -f                   ignore what is known (sync)\n"
@@ -48,8 +66,10 @@ static void usage(void)
           "  -l LANG,...          only these languages (saved; default English)\n"
           "  -x                   skip extras (saved)\n"
           "  -v                   every file, not only differences (scan)\n"
-          "  --yes                confirm allow, adopt, recycle, delete or reorganize\n"
+          "  --yes                confirm allow, adopt, recycle, delete, reorganize,\n"
+          "                       install, uninstall or upgrade\n"
           "  --only-copy          recycle an old installer that is the only one left\n"
+          "  --dir DIR            where install puts the game\n"
           "  --datadir DIR        keep data in DIR\n",
           stderr);
 }
@@ -66,24 +86,11 @@ static void err(NSString *s)
     fprintf(stderr, "gogmanager: %s\n", s.UTF8String);
 }
 
-/* Where its data goes, by default: as each system keeps an app's. */
-static NSString *defaultDataFolder(void)
-{
-#if defined(__APPLE__)
-    return [NSHomeDirectory() stringByAppendingPathComponent:@"Library/Application Support/GOGManager"];
-#elif defined(_WIN32)
-    NSString *local = [NSProcessInfo processInfo].environment[@"LOCALAPPDATA"];
-    return local.length ? [local stringByAppendingPathComponent:@"GOGManager"] : nil;
-#else
-    NSString *xdg = [NSProcessInfo processInfo].environment[@"XDG_DATA_HOME"];
-    return xdg.length ? [xdg stringByAppendingPathComponent:@"gogmanager"] : [NSHomeDirectory() stringByAppendingPathComponent:@".local/share/gogmanager"];
-#endif
-}
 
 @interface GMOptions : NSObject
 @property (nonatomic, strong) NSMutableArray<NSString *> *args;
-@property (nonatomic, copy) NSString *oses, *langs, *dataFolder;
-@property (nonatomic) BOOL force, names, noExtras, verbose, yes, off, undo, onlyCopy;
+@property (nonatomic, copy) NSString *oses, *langs, *dataFolder, *dir;
+@property (nonatomic) BOOL force, names, noExtras, verbose, yes, off, undo, onlyCopy, window, lutris, all, list, remember;
 @end
 
 @implementation GMOptions
@@ -112,10 +119,21 @@ static GMOptions *parse(int argc, const char **argv)
             o.undo = YES;
         } else if ([a isEqual:@"--only-copy"]) {
             o.onlyCopy = YES;
-        } else if (([a isEqual:@"-o"] || [a isEqual:@"-l"] || [a isEqual:@"--datadir"]) && next) {
+        } else if ([a isEqual:@"--window"]) {
+            o.window = YES;
+        } else if ([a isEqual:@"--lutris"]) {
+            o.lutris = YES;
+        } else if ([a isEqual:@"--all"]) {
+            o.all = YES;
+        } else if ([a isEqual:@"--list"]) {
+            o.list = YES;
+        } else if ([a isEqual:@"--remember"]) {
+            o.remember = YES;
+        } else if (([a isEqual:@"-o"] || [a isEqual:@"-l"] || [a isEqual:@"--datadir"] || [a isEqual:@"--dir"]) && next) {
             if ([a isEqual:@"-o"]) o.oses = next;
             if ([a isEqual:@"-l"]) o.langs = next;
             if ([a isEqual:@"--datadir"]) o.dataFolder = next;
+            if ([a isEqual:@"--dir"]) o.dir = next;
             i++;
         } else {
             [o.args addObject:a];
@@ -140,7 +158,7 @@ static GMOptions *parse(int argc, const char **argv)
 
 - (GMLibraryFolder *)folder
 {
-    return [_context executeFetchRequest:[NSFetchRequest fetchRequestWithEntityName:@"Library"] error:NULL].firstObject;
+    return [GMLibraryFolder inContext:_context];
 }
 
 /* The options that are settings, saved as them. */
@@ -217,10 +235,7 @@ static GMOptions *parse(int argc, const char **argv)
     [self waitEngine];
     __block BOOL ok = NO;
     [self store:^{
-        NSFetchRequest *r = [NSFetchRequest fetchRequestWithEntityName:@"Activity"];
-        r.sortDescriptors = @[ [NSSortDescriptor sortDescriptorWithKey:@"startedAt" ascending:NO] ];
-        r.fetchLimit = 1;
-        GMActivity *a = [self->_context executeFetchRequest:r error:NULL].firstObject;
+        GMActivity *a = [GMActivity newestFirstIn:self->_context].firstObject;
         ok = a.state == GMActivityDone;
     }];
     return ok ? 0 : 1;
@@ -268,13 +283,7 @@ static GMOptions *parse(int argc, const char **argv)
     NSString *root = dir.stringByStandardizingPath;
     if (!root.isAbsolutePath) root = [[NSFileManager defaultManager].currentDirectoryPath stringByAppendingPathComponent:root];
     [self store:^{
-        GMLibraryFolder *f = [self folder];
-        if (!f) f = [NSEntityDescription insertNewObjectForEntityForName:@"Library" inManagedObjectContext:self->_context];
-        if (![f.root isEqual:root]) {
-            f.root = root;
-            f.writable = NO;
-            f.rootVolume = f.rootIndex = -1;
-        }
+        [GMLibraryFolder at:root inContext:self->_context];
         [self->_context save:NULL];
     }];
 }
@@ -350,7 +359,7 @@ static GMOptions *parse(int argc, const char **argv)
     while (![_engine.queue waitIdle:2]) {
         [self store:^{
             for (NSManagedObject *o in self->_context.registeredObjects.allObjects) [self->_context refreshObject:o mergeChanges:NO];
-            for (GMQueueItem *it in [self->_context executeFetchRequest:[NSFetchRequest fetchRequestWithEntityName:@"QueueItem"] error:NULL]) {
+            for (GMQueueItem *it in [GMQueueItem allIn:self->_context]) {
                 if (it.state == GMItemActive && it.bytesTotal > 0) {
                     fprintf(stderr, "  %s: %s of %s\n", it.title.UTF8String, GMHumanBytes(it.bytesDone).UTF8String, GMHumanBytes(it.bytesTotal).UTF8String);
                 }
@@ -359,7 +368,7 @@ static GMOptions *parse(int argc, const char **argv)
     }
     [self store:^{
         for (NSManagedObject *o in self->_context.registeredObjects.allObjects) [self->_context refreshObject:o mergeChanges:NO];
-        for (GMQueueItem *it in [self->_context executeFetchRequest:[NSFetchRequest fetchRequestWithEntityName:@"QueueItem"] error:NULL]) {
+        for (GMQueueItem *it in [GMQueueItem allIn:self->_context]) {
             if (it.state == GMItemFailed || it.state == GMItemBlocked) {
                 failed++;
                 err([NSString stringWithFormat:@"%@ (%@): %@", it.title, it.setKey, it.why ?: GMItemStateName(it.state)]);
@@ -376,9 +385,7 @@ static GMOptions *parse(int argc, const char **argv)
     BOOL hasID = _options.args.count > 1 && GMParseInt(_options.args[1], &item);
     if ([cmd isEqual:@"list"]) {
         [self store:^{
-            NSFetchRequest *r = [NSFetchRequest fetchRequestWithEntityName:@"QueueItem"];
-            r.sortDescriptors = @[ [NSSortDescriptor sortDescriptorWithKey:@"itemID" ascending:YES] ];
-            for (GMQueueItem *it in [self->_context executeFetchRequest:r error:NULL]) {
+            for (GMQueueItem *it in [GMQueueItem allIn:self->_context]) {
                 out([NSString stringWithFormat:@"%4lld %-10s %@ (%@)%@", (long long)it.itemID, GMItemStateName(it.state).UTF8String, it.title, it.setKey,
                                                it.why ? [@": " stringByAppendingString:it.why] : @""]);
             }
@@ -465,22 +472,18 @@ static GMOptions *parse(int argc, const char **argv)
         GMLibrary *lib = [[GMLibrary alloc] initWithContext:self->_context];
         for (GMGame *g in lib.games) {
             if (!all && ![games containsObject:@(g.gogID)]) continue;
-            for (GMGameFile *f in g.orderedFiles) {
-                if (f.localStatus == GMFileOK) [ids addObject:f.id];
-            }
+            for (GMGameFile *f in g.wholeFiles) [ids addObject:f.id];
         }
     }];
     [_engine verifyFiles:ids];
     [_engine.queue waitIdle:24 * 3600];
     __block int bad = 0;
     [self store:^{
-        NSFetchRequest *r = [NSFetchRequest fetchRequestWithEntityName:@"GameFile"];
-        r.predicate = [NSPredicate predicateWithFormat:@"id IN %@", ids];
-        for (GMGameFile *f in [self->_context executeFetchRequest:r error:NULL]) {
-            [self->_context refreshObject:f mergeChanges:NO];
-            BOOL same = f.md5 && GMEqualFold(f.verifiedMD5, f.md5);
-            bad += f.md5 && !same;
-            out([NSString stringWithFormat:@"%-24s %@/%@", (!f.md5 ? "GOG lists no MD5" : same ? "matches GOG's" : "differs from GOG's"),
+        GMLibrary *lib = [[GMLibrary alloc] initWithContext:self->_context];
+        for (GMGameFile *f in [lib filesWithIDs:ids]) {
+            GMVerdict v = f.verdict;
+            bad += v == GMVerdictDiffers;
+            out([NSString stringWithFormat:@"%-24s %@/%@", (v == GMVerdictNoMD5 ? "GOG lists no MD5" : v == GMVerdictMatches ? "matches GOG's" : "differs from GOG's"),
                                            f.game.folderName ?: f.game.slug, f.filename]);
         }
     }];
@@ -584,6 +587,313 @@ static GMOptions *parse(int argc, const char **argv)
     return why ? 1 : 0;
 }
 
+// Installs
+
+static NSInteger GMByFoldedTitle(id a, id b, void *context)
+{
+    return [GMFold([a[0] title]) compare:GMFold([b[0] title])];
+}
+
+static NSString *GMShellQuoted(NSString *s)
+{
+    return [s rangeOfString:@" "].location == NSNotFound ? s : [NSString stringWithFormat:@"\"%@\"", s];
+}
+
+/* The installed games: present ones of the library's, and with --all
+   their DLC, then every other registration. */
+- (int)installed
+{
+    if (_options.args.count) {
+        err(@"usage: gogmanager installed [--all]");
+        return 2;
+    }
+    GMInstalls *ins = [GMInstalls onThisMachine];
+    if (!ins.ok) {
+        err(@"the installed games couldn't be read");
+        return 1;
+    }
+    BOOL all = _options.all;
+    __block int r = 0;
+    [self store:^{
+        GMLibrary *lib = [[GMLibrary alloc] initWithContext:self->_context];
+        NSMutableSet *done = [NSMutableSet set];
+        NSMutableArray *rows = [NSMutableArray array];
+        for (GMInstalled *in in ins.list) {
+            GMGame *g = in.baseID ? nil : [lib gameWithID:in.gogID];
+            if (g && (in.present || all)) [rows addObject:@[ g, in ]];
+        }
+        [rows sortUsingFunction:GMByFoldedTitle context:NULL];
+        void (^line)(GMInstalled *, NSString *, NSString *, BOOL) = ^(GMInstalled *in, NSString *title, NSString *indent, BOOL upgrade) {
+            NSString *state = upgrade ? @"upgrade" : !in.present ? (in.origin == GMInstallGalaxy ? @"leftover" : @"gone")
+                                    : in.origin == GMInstallGalaxy ? @"galaxy" : in.origin == GMInstallLutris ? @"lutris" : @"installed";
+            out([NSString stringWithFormat:@"%@%lld  %@  %@  %@  %@", indent, (long long)in.gogID, state, title.length ? title : in.name,
+                                           in.version.length ? in.version : @"(no version)", in.path.length ? GMShownPath(in.path) : @"(no folder)"]);
+        };
+        for (NSArray *row in rows) {
+            GMGame *g = row[0];
+            GMInstalled *in = row[1];
+            line(in, g.title, @"", [GMInstallPlan upgradeReadyFor:g over:in os:GMThisOS()]);
+            [done addObject:@(in.gogID)];
+            for (GMInstalled *d in all ? [ins dlcOf:in.gogID] : @[]) {
+                line(d, [GMInstallPlan productOf:d in:g].title, @"    ", NO);
+                [done addObject:@(d.gogID)];
+            }
+        }
+        NSMutableArray *rest = [NSMutableArray array];
+        for (GMInstalled *in in ins.list)
+            if (![done containsObject:@(in.gogID)]) [rest addObject:in];
+        if (rest.count && all) {
+            out(@"Not in the library as last synced, or DLCs without their game:");
+            for (GMInstalled *in in rest) line(in, nil, @"    ", NO);
+        } else if (rest.count) {
+            out([NSString stringWithFormat:@"%lu more registration%@ (DLCs, Galaxy's leftovers, games outside the library): gogmanager installed --all",
+                                           (unsigned long)rest.count, rest.count == 1 ? @"" : @"s"]);
+        }
+    }];
+    return r;
+}
+
+/* An installed game's programs: the default played, or program N; listed;
+   or N remembered as the default. */
+- (int)run
+{
+    NSArray *args = _options.args;
+    if (args.count < 1 || args.count > 2 || (_options.remember && args.count != 2)) {
+        err(@"usage: gogmanager run GAME [N] [--list | --remember]");
+        return 2;
+    }
+    NSMutableArray *unknown = [NSMutableArray array];
+    NSArray *ids = [self gamesFor:@[ args[0] ] unknown:unknown];
+    int64_t gid = 0;
+    if (ids.count) gid = [ids[0] longLongValue];
+    else if (!GMParseInt(args[0], &gid)) {
+        err([args[0] stringByAppendingString:@" is no game of the library"]);
+        return 1;
+    }
+    GMInstalled *in = [[GMInstalls onThisMachine] installedWithID:gid];
+    if (!in || !in.present || in.baseID) {
+        err([args[0] stringByAppendingString:in.baseID ? @" is a DLC: run its game" : @" is not installed here"]);
+        return 1;
+    }
+    if (!in.programs.count) {
+        err([NSString stringWithFormat:@"no program of %@ is known", in.name]);
+        return 1;
+    }
+    GMProgram *def = [in programFor:[GMInstalls choiceFor:gid]];
+    GMProgram *pick = def;
+    if (args.count == 2) {
+        int64_t n = 0;
+        if (!GMParseInt(args[1], &n) || n < 1 || n > (int64_t)in.programs.count) {
+            err([NSString stringWithFormat:@"N must be 1 to %lu: gogmanager run GAME --list", (unsigned long)in.programs.count]);
+            return 1;
+        }
+        pick = in.programs[(NSUInteger)n - 1];
+    }
+    if (_options.list) {
+        for (NSUInteger i = 0; i < in.programs.count; i++) {
+            GMProgram *p = in.programs[i];
+            out([NSString stringWithFormat:@"%lu  %@%@%@\n   %@%@", (unsigned long)i + 1, p.name.length ? p.name : @"(unnamed)", p == def ? @"  [default]" : @"",
+                                           p.tool ? @"  [tool]" : @"", GMShownPath(p.path), p.args.length ? [@" " stringByAppendingString:p.args] : @""]);
+        }
+        return 0;
+    }
+    if (_options.remember) {
+        if (![GMInstalls remember:pick.choice for:gid]) {
+            err(@"the default program couldn't be saved");
+            return 1;
+        }
+        out([@"default program: " stringByAppendingString:pick.name]);
+        return 0;
+    }
+    NSString *why = [pick launch];
+    if (why) {
+        err(why);
+        return 1;
+    }
+    out([@"running " stringByAppendingString:pick.name.length ? pick.name : GMShownPath(pick.path)]);
+    return 0;
+}
+
+- (GMInstallRequest *)request:(GMPlanMode)mode game:(GMGame *)g set:(GMFileSet *)set
+{
+    GMInstallRequest *q = [[GMInstallRequest alloc] init];
+    q.mode = mode;
+    q.game = g;
+    q.set = set;
+    q.languages = [GMSettings inContext:_context].languageList;
+    if (_options.dir.length) q.root = _options.dir;
+    q.window = _options.window && mode != GMPlanUninstall;
+    q.lutris = _options.lutris;
+    NSMutableArray *keep = [NSMutableArray arrayWithObject:_engine.dataFolder];
+    if ([self folder].root.length) [keep addObject:[self folder].root];
+    q.keep = keep;
+    return q;
+}
+
+static void GMPrintStep(GMInstallStep *st)
+{
+    NSString *kind = @[ @"game", @"DLC", @"extra" ][st.kind];
+    out([NSString stringWithFormat:@"    %@%@%@", kind, [@"       " substringFromIndex:MIN(kind.length, 7)], st.line]);
+    if (st.method == GMMethodInno || st.method == GMMethodUninstaller)
+        out([NSString stringWithFormat:@"           \"%@\" %@", GMShownPath(st.program ?: st.set.first.filename ?: @""), st.arguments ?: @""]);
+}
+
+/* One plan: printed, and with --yes, run to its end. again: the command
+   that goes ahead. 0 done, 1 a step didn't succeed, 2 refused. */
+- (int)runPlan:(GMInstallRequest *)q installs:(GMInstalls *)ins again:(NSString *)again
+{
+    GMInstallPlan *p = [GMInstallPlan planFor:q installs:ins];
+    GMInstallTask *t = [[GMInstallTask alloc] initWithPlan:p request:q installs:ins source:[[GMFolderSource alloc] initWithLibrary:[self folder].root ?: @""]];
+    t.busy = [GMQueueItem anyUnfinishedOfGame:q.game.gogID in:_context];
+    BOOL un = p.mode == GMPlanUninstall, yes = _options.yes;
+    if (yes && !un) out(@"==> Checking the installers first");
+    if (yes ? ![t prepareVerifying:YES] : ![t check]) {
+        if (t.failure) {
+            err(t.failure);
+            return 1;
+        }
+        err([NSString stringWithFormat:@"cannot %@ %@: %@", GMStepWord(GMStepReady, p.mode), p.title, p.refusal]);
+        return 2;
+    }
+    out([@"==> " stringByAppendingString:p.title]);
+    out([NSString stringWithFormat:@"    %@ %@", un ? @"from" : p.mode != GMPlanInstall ? @"in" : @"into", GMShownPath(p.target)]);
+    for (GMInstallStep *st in p.steps) GMPrintStep(st);
+    for (NSString *n in p.notes) out([@"    " stringByAppendingString:n]);
+    if (p.warning.length) out([@"    warning: " stringByAppendingString:p.warning]);
+    if (!yes) {
+        out([@"nothing changed; to go ahead: " stringByAppendingString:again]);
+        return 0;
+    }
+    NSString *consent = ![GMThisOS() isEqual:@"windows"] ? @"" : un ? @": Windows asks for consent to each uninstaller, and GOG's asks about saved games"
+                                                                                              : @": Windows asks for consent to each installer";
+    NSArray *doing = @[ @"Installing", @"Uninstalling", @"Upgrading", @"Reinstalling" ];
+    out([NSString stringWithFormat:@"==> %@%@", doing[p.mode], consent]);
+    __block NSInteger seen = -1;
+    t.changed = ^(GMInstallTask *task) {
+        if (task.stage != GMTaskRunning || task.current >= (NSInteger)task.plan.steps.count) return;
+        GMInstallStep *st = task.plan.steps[task.current];
+        NSInteger now = task.current * 2 + st.window;
+        if (now == seen || st.status != GMStepReady) return;
+        seen = now;
+        out([NSString stringWithFormat:@"    running %@%@", st.title,
+                                       st.window ? @" in its window: accept GOG's license there, keep the folder it shows, and click Install" : @""]);
+    };
+    [t run];
+    int r = t.failure ? 1 : 0;
+    if (t.failure) err(t.failure);
+    for (GMInstallStep *st in p.steps) {
+        if (st.status == GMStepOff) continue;
+        out([NSString stringWithFormat:@"    %@  %@%@", GMStepWord(st.status, p.mode), st.title, st.note.length ? [@": " stringByAppendingString:st.note] : @""]);
+        if (st.status == GMStepFailed && st.log.length) out([@"      its log: " stringByAppendingString:GMShownPath(st.log)]);
+        if (st.status != GMStepDone) r = 1;
+    }
+    if (p.left.length) out([@"    its folder stays: " stringByAppendingString:GMShownPath(p.left)]);
+    return r;
+}
+
+/* Install a game with its downloaded DLC, or one installer (a file
+   name); or uninstall a game with its DLC. */
+- (int)install:(GMPlanMode)mode
+{
+    BOOL un = mode == GMPlanUninstall;
+    if (_options.args.count != 1 || (un && _options.dir)) {
+        err(un ? @"usage: gogmanager uninstall GAME [--yes]" : @"usage: gogmanager install SEL [--dir DIR] [--window] [--lutris] [--yes]");
+        return 2;
+    }
+    GMInstalls *ins = [GMInstalls onThisMachine];
+    if (!ins.ok) {
+        err(@"the installed games couldn't be read");
+        return 1;
+    }
+    NSString *sel = _options.args[0];
+    NSMutableString *again = [NSMutableString stringWithFormat:@"gogmanager %@ %@", un ? @"uninstall" : @"install", GMShellQuoted(sel)];
+    if (_options.dir.length) [again appendFormat:@" --dir %@", GMShellQuoted(_options.dir)];
+    if (_options.window && !un) [again appendString:@" --window"];
+    if (_options.lutris && !un) [again appendString:@" --lutris"];
+    [again appendString:@" --yes"];
+    __block int r = 1;
+    [self store:^{
+        GMLibrary *lib = [[GMLibrary alloc] initWithContext:self->_context];
+        NSMutableArray *unknown = [NSMutableArray array];
+        NSArray *ids = [self gamesFor:@[ sel ] unknown:unknown];
+        GMGame *g = ids.count ? [lib gameWithID:[ids[0] longLongValue]] : nil;
+        GMFileSet *set = nil;
+        if (!g && !un) {
+            GMGameFile *f = [lib nameIndex][GMFold(sel)].firstObject;
+            set = f.set;
+            g = f.set.game;
+        }
+        if (!g) {
+            err([sel stringByAppendingString:un ? @" is no game of the library" : @" is no game or file of the library"]);
+            return;
+        }
+        r = [self runPlan:[self request:mode game:g set:set] installs:ins again:again] ? 1 : 0;
+    }];
+    return r;
+}
+
+/* Upgrade games in turn ("all": each with an upgrade ready). With --yes
+   the first that runs and doesn't succeed stops the rest; a refused one
+   is passed over. */
+- (int)upgrade
+{
+    if (!_options.args.count || _options.dir) {
+        err(@"usage: gogmanager upgrade GAME...|all [--window] [--yes]");
+        return 2;
+    }
+    GMInstalls *ins = [GMInstalls onThisMachine];
+    if (!ins.ok) {
+        err(@"the installed games couldn't be read");
+        return 1;
+    }
+    NSMutableString *again = [NSMutableString stringWithString:@"gogmanager upgrade"];
+    for (NSString *a in _options.args) [again appendFormat:@" %@", GMShellQuoted(a)];
+    [again appendString:_options.window ? @" --window --yes" : @" --yes"];
+    __block int r = 0;
+    [self store:^{
+        GMLibrary *lib = [[GMLibrary alloc] initWithContext:self->_context];
+        NSMutableArray<GMGame *> *games = [NSMutableArray array];
+        BOOL all = NO;
+        for (NSString *a in self->_options.args) {
+            if ([a isEqual:@"all"]) {
+                all = YES;
+                for (GMGame *g in lib.games) {
+                    GMInstalled *in = [ins installedWithID:g.gogID];
+                    if (in && [GMInstallPlan upgradeReadyFor:g over:in os:GMThisOS()] && ![games containsObject:g]) [games addObject:g];
+                }
+                continue;
+            }
+            NSMutableArray *unknown = [NSMutableArray array];
+            NSArray *ids = [self gamesFor:@[ a ] unknown:unknown];
+            GMGame *g = ids.count ? [lib gameWithID:[ids[0] longLongValue]] : nil;
+            if (!g) {
+                err([a stringByAppendingString:@" is no game of the library"]);
+                r = 1;
+                return;
+            }
+            if (![games containsObject:g]) [games addObject:g];
+        }
+        if (!games.count && all) {
+            out(@"no installed game has an upgrade ready");
+            return;
+        }
+        NSUInteger i = 0;
+        for (; i < games.count; i++) {
+            int one = [self runPlan:[self request:GMPlanUpgrade game:games[i] set:nil] installs:[GMInstalls onThisMachine] again:again];
+            if (one) r = 1;
+            if (one == 1 && self->_options.yes) {
+                i++;
+                break;
+            }
+        }
+        if (i < games.count) {
+            out(@"==> Stopping: the rest aren't upgraded");
+            r = 1;
+        }
+    }];
+    return r;
+}
+
 @end
 
 int main(int argc, const char **argv)
@@ -599,7 +909,9 @@ int main(int argc, const char **argv)
             return 0;
         }
         GMOptions *o = parse(argc, argv);
-        NSString *data = o.dataFolder ?: defaultDataFolder();
+        [GMChecksum prepare];
+        NSString *data = o.dataFolder ?: [GMInstalls folder];
+        [GMInstalls setFolder:data];
         if (!data.length) {
             err(@"no place for its data: name one with --datadir");
             return 1;
@@ -621,7 +933,8 @@ int main(int argc, const char **argv)
         t.engine.log = ^(NSString *line) {
             fprintf(stderr, "%s\n", line.UTF8String);
         };
-        BOOL quiet = takesRoot || [cmd isEqual:@"login"] || [cmd isEqual:@"logout"] || [cmd isEqual:@"get"];
+        BOOL quiet = takesRoot || [cmd isEqual:@"login"] || [cmd isEqual:@"logout"] || [cmd isEqual:@"get"] || [cmd isEqual:@"installed"] ||
+                     [cmd isEqual:@"run"];
         // Only what downloads runs the queue (and resumes what it holds)
         t.engine.queueRuns = [cmd isEqual:@"fetch"] || [cmd isEqual:@"queue"] || [cmd isEqual:@"adopt"] || [cmd isEqual:@"verify"];
         if (!quiet) {
@@ -669,6 +982,16 @@ int main(int argc, const char **argv)
         } else if ([cmd isEqual:@"alias"]) {
             [t.engine waitIdle:24 * 3600];
             r = [t alias];
+        } else if ([cmd isEqual:@"installed"]) {
+            r = [t installed];
+        } else if ([cmd isEqual:@"run"]) {
+            r = [t run];
+        } else if ([cmd isEqual:@"install"] || [cmd isEqual:@"uninstall"]) {
+            [t.engine waitIdle:24 * 3600];
+            r = [t install:[cmd isEqual:@"install"] ? GMPlanInstall : GMPlanUninstall];
+        } else if ([cmd isEqual:@"upgrade"]) {
+            [t.engine waitIdle:24 * 3600];
+            r = [t upgrade];
         } else {
             usage();
         }

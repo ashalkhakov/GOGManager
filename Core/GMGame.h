@@ -22,6 +22,8 @@ typedef NS_ENUM(int16_t, GMViewKind) {
 @property (nonatomic, readonly) NSArray<GMProduct *> *orderedProducts;
 @property (nonatomic, readonly) NSArray<GMGameFile *> *orderedFiles;
 @property (nonatomic, readonly) NSArray<GMFileSet *> *orderedSets;
+// Its files in its folder at the size GOG lists, in listing order.
+@property (nonatomic, readonly) NSArray<GMGameFile *> *wholeFiles;
 // GOG flagged it updated since its files were last resolved.
 @property (nonatomic, readonly) BOOL marked;
 // Its key in Ignore.

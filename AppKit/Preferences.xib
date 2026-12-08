@@ -13,6 +13,8 @@
 <outlet property="allowChangesBox" destination="allowChangesBox" id="allowChangesBoxOutlet"/>
 <outlet property="folderField" destination="folderField" id="folderFieldOutlet"/>
 <outlet property="statusField" destination="statusField" id="statusFieldOutlet"/>
+<outlet property="installFolderField" destination="installFolderField" id="installFolderFieldOutlet"/>
+<outlet property="lutrisBox" destination="lutrisBox" id="lutrisBoxOutlet"/>
 <outlet property="window" destination="prefsWindow" id="windowOutlet"/>
       </connections>
     </customObject>
@@ -21,14 +23,14 @@
 <window title="Preferences" allowsToolTipsWhenApplicationIsInactive="NO" autorecalculatesKeyViewLoop="NO" releasedWhenClosed="NO" animationBehavior="default" identifier="prefsWindow" id="prefsWindow">
   <windowStyleMask key="styleMask" titled="YES" closable="YES"/>
   <windowPositionMask key="initialPositionMask" leftStrut="YES" rightStrut="YES" topStrut="YES" bottomStrut="YES"/>
-  <rect key="contentRect" x="200" y="200" width="560" height="520"/>
+  <rect key="contentRect" x="200" y="200" width="560" height="604"/>
   <rect key="screenRect" x="0.0" y="0.0" width="1920" height="1175"/>
   <view key="contentView" id="prefsWindowContent">
-    <rect key="frame" x="0.0" y="0.0" width="560" height="520"/>
+    <rect key="frame" x="0.0" y="0.0" width="560" height="604"/>
     <autoresizingMask key="autoresizingMask"/>
     <subviews>
 <textField horizontalHuggingPriority="251" verticalHuggingPriority="750" identifier="systemsLabel" id="systemsLabel">
-  <rect key="frame" x="20" y="483" width="160" height="17"/>
+  <rect key="frame" x="20" y="567" width="160" height="17"/>
   <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
   <textFieldCell key="cell" lineBreakMode="truncatingTail" alignment="right" title="Systems:" id="systemsLabelCell">
     <font key="font" metaFont="system"/>
@@ -37,7 +39,7 @@
   </textFieldCell>
 </textField>
 <button identifier="osWindows" id="osWindows">
-  <rect key="frame" x="188" y="482" width="86" height="18"/>
+  <rect key="frame" x="188" y="566" width="86" height="18"/>
   <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
   <buttonCell key="cell" type="check" title="Windows" bezelStyle="regularSquare" imagePosition="left" inset="2" id="osWindowsCell">
     <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
@@ -46,7 +48,7 @@
   <connections><action selector="settingChanged:" target="-2" id="osWindowsAction"/></connections>
 </button>
 <button identifier="osMac" id="osMac">
-  <rect key="frame" x="278" y="482" width="86" height="18"/>
+  <rect key="frame" x="278" y="566" width="86" height="18"/>
   <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
   <buttonCell key="cell" type="check" title="macOS" bezelStyle="regularSquare" imagePosition="left" inset="2" id="osMacCell">
     <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
@@ -55,7 +57,7 @@
   <connections><action selector="settingChanged:" target="-2" id="osMacAction"/></connections>
 </button>
 <button identifier="osLinux" id="osLinux">
-  <rect key="frame" x="368" y="482" width="86" height="18"/>
+  <rect key="frame" x="368" y="566" width="86" height="18"/>
   <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
   <buttonCell key="cell" type="check" title="Linux" bezelStyle="regularSquare" imagePosition="left" inset="2" id="osLinuxCell">
     <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
@@ -64,7 +66,7 @@
   <connections><action selector="settingChanged:" target="-2" id="osLinuxAction"/></connections>
 </button>
 <textField horizontalHuggingPriority="251" verticalHuggingPriority="750" identifier="languagesLabel" id="languagesLabel">
-  <rect key="frame" x="20" y="453" width="160" height="17"/>
+  <rect key="frame" x="20" y="537" width="160" height="17"/>
   <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
   <textFieldCell key="cell" lineBreakMode="truncatingTail" alignment="right" title="Languages:" id="languagesLabelCell">
     <font key="font" metaFont="system"/>
@@ -73,7 +75,7 @@
   </textFieldCell>
 </textField>
 <textField verticalHuggingPriority="750" identifier="languagesField" id="languagesField">
-  <rect key="frame" x="188" y="450" width="352" height="22"/>
+  <rect key="frame" x="188" y="534" width="352" height="22"/>
   <autoresizingMask key="autoresizingMask" widthSizable="YES"/>
   <textFieldCell key="cell" scrollable="YES" lineBreakMode="clipping" selectable="YES" editable="YES" sendsActionOnEndEditing="YES" borderStyle="bezel" placeholderString="English, Deutsch" drawsBackground="YES" id="languagesFieldCell">
     <font key="font" metaFont="system"/>
@@ -83,7 +85,7 @@
   <connections><action selector="settingChanged:" target="-2" id="languagesFieldAction"/></connections>
 </textField>
 <textField horizontalHuggingPriority="251" verticalHuggingPriority="750" identifier="languagesNote" id="languagesNote">
-  <rect key="frame" x="188" y="430" width="352" height="14"/>
+  <rect key="frame" x="188" y="514" width="352" height="14"/>
   <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
   <textFieldCell key="cell" lineBreakMode="truncatingTail" title="Separated by commas, as GOG names them. Empty: every language." id="languagesNoteCell">
     <font key="font" metaFont="smallSystem"/>
@@ -92,7 +94,7 @@
   </textFieldCell>
 </textField>
 <textField horizontalHuggingPriority="251" verticalHuggingPriority="750" identifier="filesLabel" id="filesLabel">
-  <rect key="frame" x="20" y="405" width="160" height="17"/>
+  <rect key="frame" x="20" y="489" width="160" height="17"/>
   <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
   <textFieldCell key="cell" lineBreakMode="truncatingTail" alignment="right" title="Files:" id="filesLabelCell">
     <font key="font" metaFont="system"/>
@@ -101,7 +103,7 @@
   </textFieldCell>
 </textField>
 <button identifier="installers" id="installers">
-  <rect key="frame" x="188" y="404" width="86" height="18"/>
+  <rect key="frame" x="188" y="488" width="86" height="18"/>
   <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
   <buttonCell key="cell" type="check" title="Installers" bezelStyle="regularSquare" imagePosition="left" inset="2" id="installersCell">
     <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
@@ -110,7 +112,7 @@
   <connections><action selector="settingChanged:" target="-2" id="installersAction"/></connections>
 </button>
 <button identifier="dlc" id="dlc">
-  <rect key="frame" x="278" y="404" width="86" height="18"/>
+  <rect key="frame" x="278" y="488" width="86" height="18"/>
   <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
   <buttonCell key="cell" type="check" title="DLC" bezelStyle="regularSquare" imagePosition="left" inset="2" id="dlcCell">
     <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
@@ -119,7 +121,7 @@
   <connections><action selector="settingChanged:" target="-2" id="dlcAction"/></connections>
 </button>
 <button identifier="patches" id="patches">
-  <rect key="frame" x="368" y="404" width="86" height="18"/>
+  <rect key="frame" x="368" y="488" width="86" height="18"/>
   <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
   <buttonCell key="cell" type="check" title="Patches" bezelStyle="regularSquare" imagePosition="left" inset="2" id="patchesCell">
     <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
@@ -128,7 +130,7 @@
   <connections><action selector="settingChanged:" target="-2" id="patchesAction"/></connections>
 </button>
 <button identifier="extras" id="extras">
-  <rect key="frame" x="458" y="404" width="86" height="18"/>
+  <rect key="frame" x="458" y="488" width="86" height="18"/>
   <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
   <buttonCell key="cell" type="check" title="Extras" bezelStyle="regularSquare" imagePosition="left" inset="2" id="extrasCell">
     <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
@@ -137,7 +139,7 @@
   <connections><action selector="settingChanged:" target="-2" id="extrasAction"/></connections>
 </button>
 <textField horizontalHuggingPriority="251" verticalHuggingPriority="750" identifier="soundtracksLabel" id="soundtracksLabel">
-  <rect key="frame" x="20" y="379" width="160" height="17"/>
+  <rect key="frame" x="20" y="463" width="160" height="17"/>
   <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
   <textFieldCell key="cell" lineBreakMode="truncatingTail" alignment="right" title="Soundtracks:" id="soundtracksLabelCell">
     <font key="font" metaFont="system"/>
@@ -146,7 +148,7 @@
   </textFieldCell>
 </textField>
 <button identifier="mp3" id="mp3">
-  <rect key="frame" x="188" y="378" width="86" height="18"/>
+  <rect key="frame" x="188" y="462" width="86" height="18"/>
   <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
   <buttonCell key="cell" type="check" title="MP3" bezelStyle="regularSquare" imagePosition="left" inset="2" id="mp3Cell">
     <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
@@ -155,7 +157,7 @@
   <connections><action selector="settingChanged:" target="-2" id="mp3Action"/></connections>
 </button>
 <button identifier="flac" id="flac">
-  <rect key="frame" x="278" y="378" width="86" height="18"/>
+  <rect key="frame" x="278" y="462" width="86" height="18"/>
   <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
   <buttonCell key="cell" type="check" title="FLAC" bezelStyle="regularSquare" imagePosition="left" inset="2" id="flacCell">
     <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
@@ -164,7 +166,7 @@
   <connections><action selector="settingChanged:" target="-2" id="flacAction"/></connections>
 </button>
 <button identifier="wav" id="wav">
-  <rect key="frame" x="368" y="378" width="86" height="18"/>
+  <rect key="frame" x="368" y="462" width="86" height="18"/>
   <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
   <buttonCell key="cell" type="check" title="WAV" bezelStyle="regularSquare" imagePosition="left" inset="2" id="wavCell">
     <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
@@ -173,7 +175,7 @@
   <connections><action selector="settingChanged:" target="-2" id="wavAction"/></connections>
 </button>
 <button identifier="ogg" id="ogg">
-  <rect key="frame" x="458" y="378" width="86" height="18"/>
+  <rect key="frame" x="458" y="462" width="86" height="18"/>
   <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
   <buttonCell key="cell" type="check" title="OGG" bezelStyle="regularSquare" imagePosition="left" inset="2" id="oggCell">
     <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
@@ -182,7 +184,7 @@
   <connections><action selector="settingChanged:" target="-2" id="oggAction"/></connections>
 </button>
 <textField horizontalHuggingPriority="251" verticalHuggingPriority="750" identifier="showLabel" id="showLabel">
-  <rect key="frame" x="20" y="353" width="160" height="17"/>
+  <rect key="frame" x="20" y="437" width="160" height="17"/>
   <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
   <textFieldCell key="cell" lineBreakMode="truncatingTail" alignment="right" title="Show:" id="showLabelCell">
     <font key="font" metaFont="system"/>
@@ -191,7 +193,7 @@
   </textFieldCell>
 </textField>
 <button identifier="showHidden" id="showHidden">
-  <rect key="frame" x="188" y="352" width="300" height="18"/>
+  <rect key="frame" x="188" y="436" width="300" height="18"/>
   <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
   <buttonCell key="cell" type="check" title="Games hidden on GOG" bezelStyle="regularSquare" imagePosition="left" inset="2" id="showHiddenCell">
     <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
@@ -200,7 +202,7 @@
   <connections><action selector="settingChanged:" target="-2" id="showHiddenAction"/></connections>
 </button>
 <button identifier="showIgnored" id="showIgnored">
-  <rect key="frame" x="188" y="330" width="300" height="18"/>
+  <rect key="frame" x="188" y="414" width="300" height="18"/>
   <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
   <buttonCell key="cell" type="check" title="Ignored games" bezelStyle="regularSquare" imagePosition="left" inset="2" id="showIgnoredCell">
     <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
@@ -209,11 +211,11 @@
   <connections><action selector="settingChanged:" target="-2" id="showIgnoredAction"/></connections>
 </button>
 <box verticalHuggingPriority="750" boxType="separator" identifier="separator1" id="separator1">
-  <rect key="frame" x="20" y="308" width="520" height="5"/>
+  <rect key="frame" x="20" y="392" width="520" height="5"/>
   <autoresizingMask key="autoresizingMask" widthSizable="YES" flexibleMinY="YES"/>
 </box>
 <textField horizontalHuggingPriority="251" verticalHuggingPriority="750" identifier="syncLabel" id="syncLabel">
-  <rect key="frame" x="20" y="279" width="160" height="17"/>
+  <rect key="frame" x="20" y="363" width="160" height="17"/>
   <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
   <textFieldCell key="cell" lineBreakMode="truncatingTail" alignment="right" title="Sync:" id="syncLabelCell">
     <font key="font" metaFont="system"/>
@@ -222,7 +224,7 @@
   </textFieldCell>
 </textField>
 <popUpButton verticalHuggingPriority="750" identifier="syncEveryPopUp" id="syncEveryPopUp">
-  <rect key="frame" x="188" y="274" width="200" height="25"/>
+  <rect key="frame" x="188" y="358" width="200" height="25"/>
   <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
   <popUpButtonCell key="cell" type="push" title="Manually" bezelStyle="rounded" alignment="left" lineBreakMode="truncatingTail" state="on" borderStyle="borderAndBezel" tag="0" imageScaling="proportionallyDown" inset="2" selectedItem="syncEveryPopUpItem0" id="syncEveryPopUpCell">
     <behavior key="behavior" lightByBackground="YES" lightByGray="YES"/>
@@ -240,7 +242,7 @@
   <connections><action selector="settingChanged:" target="-2" id="syncEveryPopUpAction"/></connections>
 </popUpButton>
 <button identifier="downloadAfterSync" id="downloadAfterSync">
-  <rect key="frame" x="188" y="250" width="352" height="18"/>
+  <rect key="frame" x="188" y="334" width="352" height="18"/>
   <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
   <buttonCell key="cell" type="check" title="Download updates and missing files after each sync" bezelStyle="regularSquare" imagePosition="left" inset="2" id="downloadAfterSyncCell">
     <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
@@ -249,7 +251,7 @@
   <connections><action selector="settingChanged:" target="-2" id="downloadAfterSyncAction"/></connections>
 </button>
 <button identifier="nameEveryFile" id="nameEveryFile">
-  <rect key="frame" x="188" y="228" width="352" height="18"/>
+  <rect key="frame" x="188" y="312" width="352" height="18"/>
   <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
   <buttonCell key="cell" type="check" title="Name every file at each sync, for Old Installers" bezelStyle="regularSquare" imagePosition="left" inset="2" id="nameEveryFileCell">
     <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
@@ -258,7 +260,7 @@
   <connections><action selector="settingChanged:" target="-2" id="nameEveryFileAction"/></connections>
 </button>
 <textField horizontalHuggingPriority="251" verticalHuggingPriority="750" identifier="parallelLabel" id="parallelLabel">
-  <rect key="frame" x="20" y="197" width="160" height="17"/>
+  <rect key="frame" x="20" y="281" width="160" height="17"/>
   <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
   <textFieldCell key="cell" lineBreakMode="truncatingTail" alignment="right" title="Downloads at once:" id="parallelLabelCell">
     <font key="font" metaFont="system"/>
@@ -267,7 +269,7 @@
   </textFieldCell>
 </textField>
 <popUpButton verticalHuggingPriority="750" identifier="parallelPopUp" id="parallelPopUp">
-  <rect key="frame" x="188" y="192" width="70" height="25"/>
+  <rect key="frame" x="188" y="276" width="70" height="25"/>
   <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
   <popUpButtonCell key="cell" type="push" title="1" bezelStyle="rounded" alignment="left" lineBreakMode="truncatingTail" state="on" borderStyle="borderAndBezel" tag="1" imageScaling="proportionallyDown" inset="2" selectedItem="parallelPopUpItem0" id="parallelPopUpCell">
     <behavior key="behavior" lightByBackground="YES" lightByGray="YES"/>
@@ -286,11 +288,11 @@
   <connections><action selector="settingChanged:" target="-2" id="parallelPopUpAction"/></connections>
 </popUpButton>
 <box verticalHuggingPriority="750" boxType="separator" identifier="separator2" id="separator2">
-  <rect key="frame" x="20" y="174" width="520" height="5"/>
+  <rect key="frame" x="20" y="258" width="520" height="5"/>
   <autoresizingMask key="autoresizingMask" widthSizable="YES" flexibleMinY="YES"/>
 </box>
 <textField horizontalHuggingPriority="251" verticalHuggingPriority="750" identifier="folderLabel" id="folderLabel">
-  <rect key="frame" x="20" y="145" width="160" height="17"/>
+  <rect key="frame" x="20" y="229" width="160" height="17"/>
   <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
   <textFieldCell key="cell" lineBreakMode="truncatingTail" alignment="right" title="Installers folder:" id="folderLabelCell">
     <font key="font" metaFont="system"/>
@@ -299,7 +301,7 @@
   </textFieldCell>
 </textField>
 <textField horizontalHuggingPriority="251" verticalHuggingPriority="750" identifier="folderField" id="folderField">
-  <rect key="frame" x="188" y="145" width="352" height="17"/>
+  <rect key="frame" x="188" y="229" width="352" height="17"/>
   <autoresizingMask key="autoresizingMask" widthSizable="YES"/>
   <textFieldCell key="cell" lineBreakMode="truncatingTail" selectable="YES" title="" id="folderFieldCell">
     <font key="font" metaFont="system"/>
@@ -308,7 +310,7 @@
   </textFieldCell>
 </textField>
 <button identifier="allowChangesBox" id="allowChangesBox">
-  <rect key="frame" x="188" y="118" width="352" height="18"/>
+  <rect key="frame" x="188" y="202" width="352" height="18"/>
   <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
   <buttonCell key="cell" type="check" title="Allow GOGManager to change this folder" bezelStyle="regularSquare" imagePosition="left" inset="2" id="allowChangesBoxCell">
     <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
@@ -317,7 +319,7 @@
   <connections><action selector="allowChanges:" target="-2" id="allowChangesBoxAction"/></connections>
 </button>
 <textField horizontalHuggingPriority="251" verticalHuggingPriority="750" identifier="allowChangesNote" id="allowChangesNote">
-  <rect key="frame" x="206" y="84" width="334" height="30"/>
+  <rect key="frame" x="206" y="168" width="334" height="30"/>
   <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
   <textFieldCell key="cell" lineBreakMode="wordWrapping" title="Downloads go into it, and reissued installers are moved into old/&lt;date&gt;/ in their game’s folder. Every change is logged." id="allowChangesNoteCell">
     <font key="font" metaFont="smallSystem"/>
@@ -325,6 +327,47 @@
     <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog"/>
   </textFieldCell>
 </textField>
+<box verticalHuggingPriority="750" boxType="separator" identifier="separator3" id="separator3">
+  <rect key="frame" x="20" y="156" width="520" height="5"/>
+  <autoresizingMask key="autoresizingMask" widthSizable="YES" flexibleMinY="YES"/>
+</box>
+<textField horizontalHuggingPriority="251" verticalHuggingPriority="750" identifier="installFolderLabel" id="installFolderLabel">
+  <rect key="frame" x="20" y="127" width="160" height="17"/>
+  <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
+  <textFieldCell key="cell" lineBreakMode="truncatingTail" alignment="right" title="Install games in:" id="installFolderLabelCell">
+    <font key="font" metaFont="system"/>
+    <color key="textColor" name="labelColor" catalog="System" colorSpace="catalog"/>
+    <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog"/>
+  </textFieldCell>
+</textField>
+<textField horizontalHuggingPriority="251" verticalHuggingPriority="750" identifier="installFolderField" id="installFolderField">
+  <rect key="frame" x="188" y="127" width="256" height="17"/>
+  <autoresizingMask key="autoresizingMask" widthSizable="YES"/>
+  <textFieldCell key="cell" lineBreakMode="truncatingTail" selectable="YES" title="" id="installFolderFieldCell">
+    <font key="font" metaFont="system"/>
+    <color key="textColor" name="labelColor" catalog="System" colorSpace="catalog"/>
+    <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog"/>
+  </textFieldCell>
+</textField>
+<button verticalHuggingPriority="750" identifier="chooseInstallFolder" id="chooseInstallFolder">
+  <rect key="frame" x="450" y="119" width="90" height="32"/>
+  <autoresizingMask key="autoresizingMask" flexibleMinX="YES"/>
+  <buttonCell key="cell" type="push" title="Choose…" bezelStyle="rounded" alignment="center" borderStyle="border" imageScaling="proportionallyDown" inset="2" id="chooseInstallFolderCell">
+    <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
+    <font key="font" metaFont="system"/>
+    
+  </buttonCell>
+  <connections><action selector="chooseInstallFolder:" target="-2" id="chooseInstallFolderAction"/></connections>
+</button>
+<button identifier="lutrisBox" id="lutrisBox">
+  <rect key="frame" x="188" y="100" width="352" height="18"/>
+  <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
+  <buttonCell key="cell" type="check" title="Hand games with only Windows installers to Lutris" bezelStyle="regularSquare" imagePosition="left" inset="2" id="lutrisBoxCell">
+    <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
+    <font key="font" metaFont="system"/>
+  </buttonCell>
+  <connections><action selector="handToLutris:" target="-2" id="lutrisBoxAction"/></connections>
+</button>
 <textField horizontalHuggingPriority="251" verticalHuggingPriority="750" identifier="statusField" id="statusField">
   <rect key="frame" x="20" y="14" width="520" height="30"/>
   <autoresizingMask key="autoresizingMask" widthSizable="YES"/>

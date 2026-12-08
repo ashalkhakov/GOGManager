@@ -15,12 +15,14 @@
 #pragma once
 #import <Cocoa/Cocoa.h>
 #import "GMConnection.h"
+#import "GMInstaller.h"
 
 NS_ASSUME_NONNULL_BEGIN
 
 @interface GMAppDelegate : NSObject <NSApplicationDelegate>
 
 @property (nonatomic, readonly, strong) GMConnection *connection;
+@property (nonatomic, readonly, strong) GMInstaller *installer;  // this machine's installs, over the connection
 
 // The connect panel's.
 @property (nonatomic, strong) IBOutlet NSWindow *connectPanel;

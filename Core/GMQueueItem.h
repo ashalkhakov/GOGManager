@@ -31,6 +31,13 @@ FOUNDATION_EXPORT NSString *GMItemStateName(GMItemState s);
 @property (nonatomic, copy) NSSet<NSNumber *> *sharedWith;
 // Placed: nothing left to do.
 @property (nonatomic, readonly) BOOL finished;
+// The queue's state in words, for the status line: what is downloading,
+// or that it is paused; nil when nothing is left.
++ (nullable NSString *)statusOf:(NSArray<GMQueueItem *> *)items allPaused:(BOOL)paused;
+// Whether the queue has a game's downloads still to finish.
+// Every item, by id.
++ (NSArray<GMQueueItem *> *)allIn:(NSManagedObjectContext *)context;
++ (BOOL)anyUnfinishedOfGame:(int64_t)gameID in:(NSManagedObjectContext *)context;
 // Waiting on the user or the network: Retry sends it on.
 @property (nonatomic, readonly) BOOL retryable;
 // Waiting on the user, saying why.

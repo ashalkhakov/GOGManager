@@ -149,14 +149,17 @@
 <menuItem title="All Games" keyEquivalent="4" tag="3" id="goAll">
   <connections><action selector="showPlace:" target="-1" id="goAllAction"/></connections>
 </menuItem>
-<menuItem title="Old Installers" keyEquivalent="5" tag="4" id="goOld">
+<menuItem title="Installed" keyEquivalent="5" tag="7" id="goInstalled">
+  <connections><action selector="showPlace:" target="-1" id="goInstalledAction"/></connections>
+</menuItem>
+<menuItem title="Old Installers" keyEquivalent="6" tag="4" id="goOld">
   <connections><action selector="showPlace:" target="-1" id="goOldAction"/></connections>
 </menuItem>
 <menuItem isSeparatorItem="YES" id="s9"/>
-<menuItem title="Downloads" keyEquivalent="6" tag="5" id="goDownloads">
+<menuItem title="Downloads" keyEquivalent="7" tag="5" id="goDownloads">
   <connections><action selector="showPlace:" target="-1" id="goDownloadsAction"/></connections>
 </menuItem>
-<menuItem title="Activity" keyEquivalent="7" tag="6" id="goActivity">
+<menuItem title="Activity" keyEquivalent="8" tag="6" id="goActivity">
   <connections><action selector="showPlace:" target="-1" id="goActivityAction"/></connections>
 </menuItem>
     </items>
@@ -200,6 +203,25 @@
 </menuItem>
 <menuItem title="Move Old Installers to Bin…" keyEquivalent="" id="recycleItem">
   <connections><action selector="recycle:" target="-1" id="recycleItemAction"/></connections>
+</menuItem>
+<menuItem isSeparatorItem="YES" id="s11b"/>
+<menuItem title="Play" keyEquivalent="" id="playItem">
+  <connections><action selector="play:" target="-1" id="playItemAction"/></connections>
+</menuItem>
+<menuItem title="Show Install Folder" keyEquivalent="" id="showInstallItem">
+  <connections><action selector="showInstallFolder:" target="-1" id="showInstallItemAction"/></connections>
+</menuItem>
+<menuItem title="Install…" keyEquivalent="" id="installItem">
+  <connections><action selector="installGame:" target="-1" id="installItemAction"/></connections>
+</menuItem>
+<menuItem title="Upgrade…" keyEquivalent="" id="upgradeItem">
+  <connections><action selector="upgradeGame:" target="-1" id="upgradeItemAction"/></connections>
+</menuItem>
+<menuItem title="Uninstall…" keyEquivalent="" id="uninstallItem">
+  <connections><action selector="uninstallGame:" target="-1" id="uninstallItemAction"/></connections>
+</menuItem>
+<menuItem title="Upgrade All Installed…" keyEquivalent="" id="upgradeAllItem">
+  <connections><action selector="upgradeAll:" target="-1" id="upgradeAllItemAction"/></connections>
 </menuItem>
 <menuItem isSeparatorItem="YES" id="s12"/>
 <menuItem title="Sign In to GOG…" keyEquivalent="" id="signInItem">

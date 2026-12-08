@@ -153,9 +153,7 @@ static NSString *GMSetIndexKey(int64_t gameID, NSString *key)
 
 - (NSArray<GMQueueItem *> *)items
 {
-    NSFetchRequest *r = [NSFetchRequest fetchRequestWithEntityName:@"QueueItem"];
-    r.sortDescriptors = @[ [NSSortDescriptor sortDescriptorWithKey:@"itemID" ascending:YES] ];
-    return [_ctx executeFetchRequest:r error:NULL] ?: @[];
+    return [GMQueueItem allIn:_ctx];
 }
 
 
@@ -163,8 +161,7 @@ static NSString *GMSetIndexKey(int64_t gameID, NSString *key)
 
 - (GMLibraryFolder *)folder
 {
-    NSFetchRequest *r = [NSFetchRequest fetchRequestWithEntityName:@"Library"];
-    return [_ctx executeFetchRequest:r error:NULL].firstObject;
+    return [GMLibraryFolder inContext:_ctx];
 }
 
 /* The installers folder's guarded changes, made anew when what may

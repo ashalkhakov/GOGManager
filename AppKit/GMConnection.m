@@ -34,7 +34,7 @@ NSString *const GMConnectionDidRefreshNotification = @"GMConnectionDidRefresh";
 
 static NSArray<NSString *> *GMSmallSets(void)
 {
-    return @[ @"Library", @"Account", @"Settings", @"QueueItem", @"Activity" ];
+    return @[ @"Library", @"Account", @"Settings", @"QueueItem", @"Activity", @"Install" ];
 }
 
 + (void)initialize
@@ -225,9 +225,8 @@ static id GMAsIDs(id value)
     }
     if ([value isKindOfClass:[NSDictionary class]]) {
         NSMutableDictionary *d = [NSMutableDictionary dictionaryWithCapacity:[value count]];
-        [(NSDictionary *)value enumerateKeysAndObjectsUsingBlock:^(id k, id v, BOOL *stop) {
-            d[[k isKindOfClass:[NSManagedObject class]] ? ((NSManagedObject *)k).objectID : k] = GMAsIDs(v);
-        }];
+        for (id k in (NSDictionary *)value)
+            d[[k isKindOfClass:[NSManagedObject class]] ? ((NSManagedObject *)k).objectID : k] = GMAsIDs(((NSDictionary *)value)[k]);
         return d;
     }
     return value;
@@ -259,9 +258,7 @@ static id GMAsIDs(id value)
     }
     if ([value isKindOfClass:[NSDictionary class]]) {
         NSMutableDictionary *d = [NSMutableDictionary dictionaryWithCapacity:[value count]];
-        [(NSDictionary *)value enumerateKeysAndObjectsUsingBlock:^(id k, id v, BOOL *stop) {
-            d[k] = [self objectsOf:v seen:seen];
-        }];
+        for (id k in (NSDictionary *)value) d[k] = [self objectsOf:((NSDictionary *)value)[k] seen:seen];
         return d;
     }
     return value;

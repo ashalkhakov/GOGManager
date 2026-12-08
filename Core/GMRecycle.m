@@ -95,7 +95,7 @@ static GMOldFile *GMOldFileAt(NSDictionary *byPath, NSString *rel)
     __block NSMutableSet<NSNumber *> *games = [NSMutableSet set];
     // The games the files are of, as the view has them now
     [c performBlockAndWait:^{
-        GMLibraryFolder *f = [c executeFetchRequest:[NSFetchRequest fetchRequestWithEntityName:@"Library"] error:NULL].firstObject;
+        GMLibraryFolder *f = [GMLibraryFolder inContext:c];
         root = f.root;
         NSDictionary *byPath = GMOldFilesByPath(c);
         for (NSString *p in paths) {
@@ -122,7 +122,7 @@ static GMOldFile *GMOldFileAt(NSDictionary *byPath, NSString *rel)
     NSMutableArray<GMRecycleFile *> *plan = [NSMutableArray array];
     __block GMSafeFS *fs = nil;
     [c performBlockAndWait:^{
-        GMLibraryFolder *f = [c executeFetchRequest:[NSFetchRequest fetchRequestWithEntityName:@"Library"] error:NULL].firstObject;
+        GMLibraryFolder *f = [GMLibraryFolder inContext:c];
         GMLibrary *lib = [[GMLibrary alloc] initWithContext:c];
         [GMScan scanFolder:f library:lib];
         [GMView computeForFolder:f library:lib settings:[GMSettings inContext:c]];
@@ -185,7 +185,7 @@ static GMOldFile *GMOldFileAt(NSDictionary *byPath, NSString *rel)
     }
     // The folder as it is now
     [c performBlockAndWait:^{
-        GMLibraryFolder *f = [c executeFetchRequest:[NSFetchRequest fetchRequestWithEntityName:@"Library"] error:NULL].firstObject;
+        GMLibraryFolder *f = [GMLibraryFolder inContext:c];
         GMLibrary *lib = [[GMLibrary alloc] initWithContext:c];
         [GMScan scanFolder:f library:lib];
         [GMView computeForFolder:f library:lib settings:[GMSettings inContext:c]];

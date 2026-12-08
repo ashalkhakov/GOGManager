@@ -8,8 +8,9 @@
 #
 # It prints "port N" once listening. Its library is Tests/fake-library.json
 # unless another is named: games, their files and DLCs, each file's bytes
-# made from its seed (so their MD5s and chunks are known), as GOG answers
-# for them: the listing 100 a page, gameDetails, the owned ids, v2/games,
+# made from its seed (so their MD5s and chunks are known), or read from the
+# file its "file" names (a real installer, its size taken from it), as
+# GOG answers for them: the listing 100 a page, gameDetails, the owned ids, v2/games,
 # the icons' addresses and the icons (one-colour PNGs); a manualUrl redirects (with the token only) to the CDN, which
 # answers HEAD, ranged GETs (206, ETag the MD5 as Fastly's, If-Range
 # ignored as GOG's), and the checksum XML beside an installer.
@@ -80,7 +81,12 @@ class Library:
             for f in self.all_files(g):
                 self.files[f['manualUrl']] = f
                 f.setdefault('seed', 1)
-                f['_bytes'] = content(f['seed'], f['bytes'])
+                if 'file' in f:
+                    with open(f['file'], 'rb') as h:
+                        f['_bytes'] = h.read()
+                    f['bytes'] = len(f['_bytes'])
+                else:
+                    f['_bytes'] = content(f['seed'], f['bytes'])
 
     def all_files(self, g):
         out = list(g.get('files', []))

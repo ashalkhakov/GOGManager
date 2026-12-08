@@ -39,6 +39,13 @@ typedef NS_ENUM(int16_t, GMKind) {
     GMKindExtra,
 };
 
+// A verification's MD5 against GOG's.
+typedef NS_ENUM(int16_t, GMVerdict) {
+    GMVerdictNoMD5,     // GOG lists none
+    GMVerdictMatches,
+    GMVerdictDiffers,   // or not verified
+};
+
 // Its name, for logs and the command line.
 FOUNDATION_EXPORT NSString *GMCategoryName(GMCategory c);
 // An update to a file in place: reissued, a new version, unverified, or
@@ -54,8 +61,12 @@ FOUNDATION_EXPORT BOOL GMCategoryUpdating(GMCategory c);
 @property (nonatomic, readonly) BOOL isDLC;
 // In the game's folder, whole or not (a partial too).
 @property (nonatomic, readonly) BOOL present;
+// A verification vouches for the local copy: its MD5 GOG's, at the local
+// size and time.
+@property (nonatomic, readonly) BOOL verifiedAsGOGs;
 // Its key in Ignore: the game, and its name folded.
 @property (nonatomic, readonly) NSString *ignoreKey;
+@property (nonatomic, readonly) GMVerdict verdict;
 @end
 
 NS_ASSUME_NONNULL_END
