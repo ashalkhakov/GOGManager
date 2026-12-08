@@ -83,8 +83,10 @@ Ported from magog d148757.
   Linux's `.sh`, macOS's `.pkg` and `.dmg`. On Linux, a game with only
   Windows installers can be handed to Lutris instead: its community
   installer for GOG's, found by the GOG id as Lutris's own GOG service
-  finds games, with GOGManager's installers in the files it asks for; else
-  a Wine prefix running GOG's setups.
+  finds games, with GOGManager's installers linked into Lutris's cache as
+  the files it asks for; else a Wine prefix running GOG's setups. Either
+  carries a version naming no store, so that Lutris doesn't fetch the files
+  from its own GOG service.
 
 ## Not ported (yet)
 

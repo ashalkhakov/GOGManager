@@ -22,6 +22,16 @@ static BOOL GMLutrisAsks(id value)
     return [value isKindOfClass:[NSString class]] && [value hasPrefix:@"N/A"];
 }
 
+static BOOL GMLutrisIsFolder(NSString *path)
+{
+    BOOL dir = NO;
+    return path && [[NSFileManager defaultManager] fileExistsAtPath:path isDirectory:&dir] && dir;
+}
+
+// The version installers GOGManager hands Lutris carry: one that names no
+// store, or Lutris would fetch the files from its own GOG service instead.
+static NSString *const GMLutrisVersion = @"Local installer files";
+
 static NSString *GMYAMLQuoted(NSString *s)
 {
     return [NSString stringWithFormat:@"'%@'", [s stringByReplacingOccurrencesOfString:@"'" withString:@"''"]];
@@ -76,23 +86,83 @@ static NSString *GMYAMLQuoted(NSString *s)
                 fits = NO;
                 break;
             }
-            NSString *path = files[used++];
-            if ([value isKindOfClass:[NSDictionary class]]) {
-                NSMutableDictionary *v = [value mutableCopy];
-                v[@"url"] = path;
-                [filled addObject:@{ key: v }];
-            } else {
-                [filled addObject:@{ key: path }];
-            }
+            NSMutableDictionary *v = [value isKindOfClass:[NSDictionary class]] ? [value mutableCopy] : [NSMutableDictionary dictionaryWithObject:value forKey:@"url"];
+            v[@"filename"] = files[used++].lastPathComponent;
+            [filled addObject:@{ key: v }];
         }
         if (!fits || used == 0 || used != files.count) continue;
         NSMutableDictionary *s = [script mutableCopy];
         s[@"files"] = filled;
         NSMutableDictionary *r = [installer mutableCopy];
         r[@"script"] = s;
+        r[@"version"] = GMLutrisVersion;
         return r;
     }
     return nil;
+}
+
++ (BOOL)linkFiles:(NSArray<NSString *> *)files forInstaller:(NSDictionary *)installer cache:(NSString *)cache problem:(NSString **)problem
+{
+    NSFileManager *fm = [NSFileManager defaultManager];
+    NSString *game = [cache stringByAppendingPathComponent:[self gameSlugOf:installer] ?: @""];
+    NSUInteger used = 0;
+    for (NSDictionary *entry in installer[@"script"][@"files"]) {
+        NSString *key = [entry allKeys][0];
+        id value = entry[key];
+        if (!GMLutrisAsks(value) || ![value isKindOfClass:[NSDictionary class]] || used >= files.count) continue;
+        NSString *folder = [game stringByAppendingPathComponent:[key stringByReplacingOccurrencesOfString:@"-" withString:@"_"]];
+        NSString *link = [folder stringByAppendingPathComponent:value[@"filename"]];
+        NSString *file = files[used++];
+        NSError *error = nil;
+        if ([[fm destinationOfSymbolicLinkAtPath:link error:NULL] isEqual:file]) continue;
+        if ([fm attributesOfItemAtPath:link error:NULL][NSFileType] == NSFileTypeSymbolicLink) [fm removeItemAtPath:link error:NULL];
+        if ([fm fileExistsAtPath:link]) continue;
+        if (![fm createDirectoryAtPath:folder withIntermediateDirectories:YES attributes:nil error:&error] ||
+            ![fm createSymbolicLinkAtPath:link withDestinationPath:file error:&error]) {
+            *problem = [NSString stringWithFormat:@"%@ couldn't be put in Lutris's cache: %@", file.lastPathComponent, error.localizedDescription];
+            return NO;
+        }
+    }
+    return YES;
+}
+
+// A setting of lutris.conf's [lutris] section, read as Python's configparser
+// reads it.
+static NSString *GMLutrisSetting(NSString *conf, NSString *name)
+{
+    BOOL inLutris = NO;
+    for (NSString *line in [conf componentsSeparatedByCharactersInSet:[NSCharacterSet newlineCharacterSet]]) {
+        NSString *l = [line stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+        if ([l hasPrefix:@"["]) {
+            inLutris = [l isEqualToString:@"[lutris]"];
+            continue;
+        }
+        if (!inLutris || [l hasPrefix:@"#"] || [l hasPrefix:@";"]) continue;
+        NSRange sep = [l rangeOfCharacterFromSet:[NSCharacterSet characterSetWithCharactersInString:@"=:"]];
+        if (sep.location == NSNotFound) continue;
+        NSString *key = [[l substringToIndex:sep.location] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+        if ([key caseInsensitiveCompare:name] == NSOrderedSame)
+            return [[l substringFromIndex:NSMaxRange(sep)] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+    }
+    return nil;
+}
+
++ (NSString *)installerCacheIn:(NSDictionary<NSString *, NSString *> *)env
+{
+    NSString *home = env[@"HOME"] ?: NSHomeDirectory();
+    NSString *(^xdg)(NSString *, NSString *) = ^NSString *(NSString *var, NSString *fallback) {
+        return env[var].length ? env[var] : [home stringByAppendingPathComponent:fallback];
+    };
+    NSString *config = [xdg(@"XDG_CONFIG_HOME", @".config") stringByAppendingPathComponent:@"lutris"];
+    if (!GMLutrisIsFolder(config)) config = [xdg(@"XDG_DATA_HOME", @".local/share") stringByAppendingPathComponent:@"lutris"];
+    NSString *conf = [NSString stringWithContentsOfFile:[config stringByAppendingPathComponent:@"lutris.conf"] encoding:NSUTF8StringEncoding error:NULL];
+    NSString *custom = GMLutrisSetting(conf, @"pga_cache_path");
+    if (custom.length) {
+        if ([custom isEqualToString:@"~"] || [custom hasPrefix:@"~/"]) custom = [home stringByAppendingPathComponent:[custom substringFromIndex:1]];
+        if (GMLutrisIsFolder(custom) || GMLutrisIsFolder(custom.stringByDeletingLastPathComponent)) return custom;
+    }
+    NSString *cacheDir = GMLutrisSetting(conf, @"cache_dir");
+    return [(cacheDir.length ? cacheDir : [xdg(@"XDG_CACHE_HOME", @".cache") stringByAppendingPathComponent:@"lutris"]) stringByAppendingPathComponent:@"installer"];
 }
 
 + (NSString *)gameSlugOf:(NSDictionary *)installer
@@ -113,7 +183,7 @@ static NSString *GMYAMLQuoted(NSString *s)
     NSString *slug = [self wineSlugFor:game];
     NSString *winDir = [NSString stringWithFormat:@"C:\\GOG Games\\%@", name];
     NSMutableString *y = [NSMutableString string];
-    [y appendFormat:@"name: %@\ngame_slug: %@\nslug: %@\nversion: GOGManager\nrunner: wine\nscript:\n", GMYAMLQuoted(game.title), GMYAMLQuoted(slug), GMYAMLQuoted(slug)];
+    [y appendFormat:@"name: %@\ngame_slug: %@\nslug: %@\nversion: %@\nrunner: wine\nscript:\n", GMYAMLQuoted(game.title), GMYAMLQuoted(slug), GMYAMLQuoted(slug), GMYAMLQuoted(GMLutrisVersion)];
     [y appendString:@"  game:\n    exe: drive_c/gogmanager-play.bat\n    prefix: $GAMEDIR\n  installer:\n"];
     [y appendString:@"  - task:\n      name: create_prefix\n      prefix: $GAMEDIR\n"];
     for (GMInstallStep *st in steps) {

@@ -427,16 +427,46 @@ static void GMWrite(NSString *path, NSString *text)
     NSArray *files = @[ @"/home/a/.cache/GOGManager/w/setup_aitd.exe" ];
     NSDictionary *chosen = [GMLutris GOGInstaller:@[ steam, forLinux, gog ] files:files];
     XCTAssertEqualObjects(chosen[@"slug"], @"alone-in-the-dark-1-gog");
-    XCTAssertEqualObjects(chosen[@"script"][@"files"], (@[ @{ @"gogsetup": files[0] }, @{ @"script": @"https://example.org/clean.sh" } ]));
+    XCTAssertEqualObjects(chosen[@"script"][@"files"], (@[ @{ @"gogsetup": @{ @"url": @"N/A:Please select the GOG installer", @"filename": @"setup_aitd.exe" } }, @{ @"script": @"https://example.org/clean.sh" } ]));
     XCTAssertEqualObjects(chosen[@"script"][@"installer"], gog[@"script"][@"installer"]);
     XCTAssertEqualObjects([GMLutris gameSlugOf:chosen], @"alone-in-the-dark-1");
+    XCTAssertEqualObjects(chosen[@"version"], @"Local installer files", @"no GOG in it, or Lutris fetches from its GOG service");
     XCTAssertNil([GMLutris GOGInstaller:@[ gog ] files:[files arrayByAddingObject:@"/home/a/w/setup_aitd-1.bin"]], @"a part left over");
     NSArray *notForUs = @[ steam, forLinux ];
     XCTAssertNil([GMLutris GOGInstaller:notForUs files:files]);
     NSDictionary *parts = @{ @"version": @"GOG version", @"game_slug": @"g", @"script": @{ @"files": @[ @{ @"exe": @"N/A:Select the setup" }, @{ @"bin": @{ @"url": @"N/A:Select the .bin", @"filename": @"setup-1.bin" } } ] } };
     NSArray *two = @[ @"/w/setup.exe", @"/w/setup-1.bin" ];
     NSDictionary *filled = [GMLutris GOGInstaller:@[ parts ] files:two];
-    XCTAssertEqualObjects(filled[@"script"][@"files"], (@[ @{ @"exe": two[0] }, @{ @"bin": @{ @"url": two[1], @"filename": @"setup-1.bin" } } ]));
+    XCTAssertEqualObjects(filled[@"script"][@"files"], (@[ @{ @"exe": @{ @"url": @"N/A:Select the setup", @"filename": @"setup.exe" } }, @{ @"bin": @{ @"url": @"N/A:Select the .bin", @"filename": @"setup-1.bin" } } ]));
+}
+
+- (void)testLutrisCache
+{
+    NSFileManager *fm = [NSFileManager defaultManager];
+    NSString *home = GMInstallTemp(@"lutris-home");
+    NSDictionary *env = @{ @"HOME": home };
+    XCTAssertEqualObjects([GMLutris installerCacheIn:env], [home stringByAppendingPathComponent:@".cache/lutris/installer"]);
+    NSString *config = [home stringByAppendingPathComponent:@".local/share/lutris"];
+    [fm createDirectoryAtPath:config withIntermediateDirectories:YES attributes:nil error:NULL];
+    [@"[lutris]\ncache_dir = /var/lutris\n" writeToFile:[config stringByAppendingPathComponent:@"lutris.conf"] atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+    XCTAssertEqualObjects([GMLutris installerCacheIn:env], @"/var/lutris/installer");
+    [@"[services]\npga_cache_path = ~/x\n[lutris]\npga_cache_path = ~/Games/cache\n" writeToFile:[config stringByAppendingPathComponent:@"lutris.conf"] atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+    XCTAssertEqualObjects([GMLutris installerCacheIn:env], [home stringByAppendingPathComponent:@".cache/lutris/installer"], @"a custom cache whose parent is missing");
+    [fm createDirectoryAtPath:[home stringByAppendingPathComponent:@"Games"] withIntermediateDirectories:YES attributes:nil error:NULL];
+    XCTAssertEqualObjects([GMLutris installerCacheIn:env], [home stringByAppendingPathComponent:@"Games/cache"]);
+    [fm createDirectoryAtPath:[home stringByAppendingPathComponent:@".config/lutris"] withIntermediateDirectories:YES attributes:nil error:NULL];
+    XCTAssertEqualObjects([GMLutris installerCacheIn:env], [home stringByAppendingPathComponent:@".cache/lutris/installer"], @"~/.config/lutris, when there, is Lutris's config");
+
+    NSString *fetched = GMInstallTemp(@"lutris-fetched");
+    NSArray *files = @[ [fetched stringByAppendingPathComponent:@"setup.exe"], [fetched stringByAppendingPathComponent:@"setup-1.bin"] ];
+    NSDictionary *parts = @{ @"version": @"GOG", @"game_slug": @"g", @"script": @{ @"files": @[ @{ @"gog-setup": @"N/A:Select the setup" }, @{ @"bin": @{ @"url": @"N/A:Select the .bin" } }, @{ @"patch": @"https://example.org/p.zip" } ] } };
+    NSDictionary *filled = [GMLutris GOGInstaller:@[ parts ] files:files];
+    NSString *cache = GMInstallTemp(@"lutris-cache");
+    NSString *problem = nil;
+    for (int round = 0; round < 2; round++) XCTAssertTrue([GMLutris linkFiles:files forInstaller:filled cache:cache problem:&problem], @"%@", problem);
+    XCTAssertEqualObjects([fm destinationOfSymbolicLinkAtPath:[cache stringByAppendingPathComponent:@"g/gog_setup/setup.exe"] error:NULL], files[0]);
+    XCTAssertEqualObjects([fm destinationOfSymbolicLinkAtPath:[cache stringByAppendingPathComponent:@"g/bin/setup-1.bin"] error:NULL], files[1]);
+    XCTAssertFalse([fm fileExistsAtPath:[cache stringByAppendingPathComponent:@"g/patch"]]);
 }
 
 - (void)testHostEnvironment

@@ -117,9 +117,10 @@ out again.
 ### Lutris (`GMLutris`)
 - **Knows:** how Lutris takes a GOG game: lutris.net's installers for the
   game's GOG id, and which of them is for GOG's installers with files to
-  select that GOGManager's fill; else GOGManager's own Wine script.
-- **Does:** fills such an installer's files with the installers fetched;
-  finds where Lutris installed a game.
+  select that GOGManager's fill; else GOGManager's own Wine script; where
+  Lutris's cache is, from its lutris.conf.
+- **Does:** names the installers fetched in such an installer's files and
+  links them into Lutris's cache; finds where Lutris installed a game.
 - **Collaborates with:** `GMHTTP`, `GMProcess`.
 
 ### Server source (`GMServerSource`)

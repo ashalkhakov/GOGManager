@@ -447,6 +447,7 @@ static NSString *GMWorkRoot(void)
         for (GMGameFile *f in st.set.orderedMembers) [files addObject:[into stringByAppendingPathComponent:f.filename.lastPathComponent]];
         NSArray *installers = [GMLutris installersForGOGID:g.gogID cancel:nil];
         community = installers ? [GMLutris GOGInstaller:installers files:files] : nil;
+        if (community && ![GMLutris linkFiles:files forInstaller:community cache:[GMLutris installerCacheIn:[NSProcessInfo processInfo].environment] problem:problem]) return NO;
     }
     NSString *slug = community ? [GMLutris gameSlugOf:community] : [GMLutris wineSlugFor:g];
     NSString *script = [t.workFolder stringByAppendingPathComponent:[slug stringByAppendingString:@".yml"]];
