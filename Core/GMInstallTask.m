@@ -409,6 +409,19 @@ static NSString *GMScriptValue(NSString *script, NSString *name)
     return ok;
 }
 
+// Where tasks make their work folders: on Linux the user's cache folder,
+// elsewhere the temporary one.
+static NSString *GMWorkRoot(void)
+{
+#if !defined(__APPLE__) && !defined(_WIN32)
+    NSString *cache = [NSProcessInfo processInfo].environment[@"XDG_CACHE_HOME"];
+    if (!cache.length) cache = [NSHomeDirectory() stringByAppendingPathComponent:@".cache"];
+    return [cache stringByAppendingPathComponent:@"GOGManager"];
+#else
+    return NSTemporaryDirectory();
+#endif
+}
+
 // Lutris's name of a game GOGManager hands it.
 static NSString *GMLutrisSlug(GMGame *g)
 {
@@ -454,7 +467,7 @@ static NSString *GMLutrisDirectory(NSString *lutris, NSString *slug)
     return nil;
 }
 
-- (BOOL)handToLutris:(GMInstallStep *)st task:(GMInstallTask *)t code:(int64_t *)code problem:(NSString **)problem
+- (BOOL)handToLutris:(GMInstallStep *)st task:(GMInstallTask *)t code:(int64_t *)code detached:(BOOL *)detached problem:(NSString **)problem
 {
     NSString *lutris = [GMProcess toolNamed:@"lutris"];
     if (!lutris) {
@@ -468,8 +481,8 @@ static NSString *GMLutrisDirectory(NSString *lutris, NSString *slug)
     }
     NSString *script = [t.workFolder stringByAppendingPathComponent:[GMLutrisSlug(t.plan.game) stringByAppendingString:@".yml"]];
     [[self lutrisScriptFor:t steps:steps] writeToFile:script atomically:YES encoding:NSUTF8StringEncoding error:NULL];
-    BOOL detached = NO;
-    if (![GMProcess run:lutris arguments:[NSString stringWithFormat:@"-i \"%@\"", script] in:t.workFolder exitCode:code detached:&detached stop:nil problem:problem]) return NO;
+    if (![GMProcess run:lutris arguments:[NSString stringWithFormat:@"-i \"%@\"", script] in:t.workFolder exitCode:code detached:detached stop:^BOOL { return t.cancelled; } problem:problem]) return NO;
+    if (*detached) return YES;
     NSString *dir = GMLutrisDirectory(lutris, GMLutrisSlug(t.plan.game));
     NSString *game = dir ? [NSString stringWithFormat:@"%@/drive_c/GOG Games/%@", dir, GMInstallName(t.plan.game.title, t.plan.game.slug)] : nil;
     if (*code) return YES;
@@ -511,7 +524,8 @@ static NSString *GMLutrisDirectory(NSString *lutris, NSString *slug)
     }
     case GMMethodLutris: {
         if (st.kind == GMStepGame) {
-            if (![self handToLutris:st task:t code:code problem:problem]) return NO;
+            if (![self handToLutris:st task:t code:code detached:detached problem:problem]) return NO;
+            if (*detached) return YES;
         } else if (t.plan.steps.firstObject.status != GMStepDone) {
             *problem = @"its game wasn't handed to Lutris with it";
             return NO;
@@ -572,7 +586,7 @@ static NSString *GMLutrisDirectory(NSString *lutris, NSString *slug)
         _readInstalls = ^GMInstalls * { return [GMInstalls onThisMachine]; };
         _recordFile = [GMInstalls recordFile];
         _logsFolder = [[GMInstalls folder] stringByAppendingPathComponent:@"logs"];
-        _workFolder = [NSTemporaryDirectory() stringByAppendingPathComponent:[@"GOGManager-" stringByAppendingString:[NSUUID UUID].UUIDString]];
+        _workFolder = [GMWorkRoot() stringByAppendingPathComponent:[@"GOGManager-" stringByAppendingString:[NSUUID UUID].UUIDString]];
     }
     return self;
 }

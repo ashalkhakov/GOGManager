@@ -86,7 +86,9 @@ typedef NS_ENUM(int16_t, GMTaskStage) {
 @property (nonatomic, copy) GMInstalls * (^readInstalls)(void);
 // Where unpacked installs are recorded (default GMInstalls' recordFile).
 @property (nonatomic, copy) NSURL *recordFile;
-// Where each step's log goes, and fetched parts (a folder made for the run).
+// Where each step's log goes, and fetched parts (a folder made for the run:
+// on Linux under the user's cache folder, where a Flatpak's Lutris can
+// read the installers handed to it).
 @property (nonatomic, copy) NSString *logsFolder;
 @property (nonatomic, copy) NSString *workFolder;
 // The queue has unfinished downloads of the game.
