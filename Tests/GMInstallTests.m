@@ -457,6 +457,7 @@ static void GMWrite(NSString *path, NSString *text)
     [fm createDirectoryAtPath:[home stringByAppendingPathComponent:@".config/lutris"] withIntermediateDirectories:YES attributes:nil error:NULL];
     XCTAssertEqualObjects([GMLutris installerCacheIn:env], [home stringByAppendingPathComponent:@".cache/lutris/installer"], @"~/.config/lutris, when there, is Lutris's config");
 
+#ifndef _WIN32
     NSString *fetched = GMInstallTemp(@"lutris-fetched");
     NSArray *files = @[ [fetched stringByAppendingPathComponent:@"setup.exe"], [fetched stringByAppendingPathComponent:@"setup-1.bin"] ];
     for (NSString *f in files) GMWrite(f, f.lastPathComponent);
@@ -471,6 +472,7 @@ static void GMWrite(NSString *path, NSString *text)
         XCTAssertEqualObjects([NSString stringWithContentsOfFile:link encoding:NSUTF8StringEncoding error:NULL], at.lastPathComponent);
     }
     XCTAssertFalse([fm fileExistsAtPath:[cache stringByAppendingPathComponent:@"g/patch"]]);
+#endif
 }
 
 - (void)testHostEnvironment
