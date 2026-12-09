@@ -440,6 +440,18 @@ static void GMWrite(NSString *path, NSString *text)
     XCTAssertEqualObjects(filled[@"script"][@"files"], (@[ @{ @"exe": @{ @"url": @"N/A:Select the setup", @"filename": @"setup.exe" } }, @{ @"bin": @{ @"url": @"N/A:Select the .bin", @"filename": @"setup-1.bin" } } ]));
 }
 
+- (void)testLutrisGameList
+{
+    NSString *out = @"2026-12-09 06:12:34,605: ['glxinfo', '-B'] command failed: returned non-zero exit status 255.\n"
+                    @"[\n  {\n    \"id\": 1,\n    \"slug\": \"alone-in-the-dark-1\",\n    \"tags\": [\n      \"a\"\n    ],\n"
+                    @"2026-12-09 06:12:34,700: Startup [x]\n"
+                    @"    \"directory\": \"/home/a/Games/alone-in-the-dark-1\"\n  }\n]\n"
+                    @"2026-12-09 06:12:36,428: Shutting down Lutris\n";
+    XCTAssertEqualObjects([GMLutris directoryOfGame:@"alone-in-the-dark-1" inList:out], @"/home/a/Games/alone-in-the-dark-1");
+    XCTAssertNil([GMLutris directoryOfGame:@"turok" inList:out]);
+    XCTAssertNil([GMLutris directoryOfGame:@"turok" inList:@"warning [x]\n[]\n"]);
+}
+
 - (void)testLutrisCache
 {
     NSFileManager *fm = [NSFileManager defaultManager];

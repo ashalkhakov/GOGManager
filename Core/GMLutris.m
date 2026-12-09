@@ -199,9 +199,23 @@ static NSString *GMLutrisSetting(NSString *conf, NSString *name)
 {
     NSString *out = nil;
     if ([GMProcess tool:lutris arguments:@[ @"--list-games", @"--json" ] output:&out] != 0) return nil;
-    NSRange start = [out rangeOfString:@"["];
-    if (start.location == NSNotFound) return nil;
-    id games = [NSJSONSerialization JSONObjectWithData:[[out substringFromIndex:start.location] dataUsingEncoding:NSUTF8StringEncoding] options:0 error:NULL];
+    return [self directoryOfGame:slug inList:out];
+}
+
++ (NSString *)directoryOfGame:(NSString *)slug inList:(NSString *)output
+{
+    NSMutableString *json = nil;
+    for (NSString *line in [output componentsSeparatedByCharactersInSet:[NSCharacterSet newlineCharacterSet]]) {
+        if (!json) {
+            if ([line isEqualToString:@"[]"]) return nil;
+            if ([line isEqualToString:@"["]) json = [NSMutableString stringWithString:@"["];
+            continue;
+        }
+        if (![line hasPrefix:@" "] && ![line isEqualToString:@"]"]) continue;
+        [json appendFormat:@"\n%@", line];
+        if ([line isEqualToString:@"]"]) break;
+    }
+    id games = json ? [NSJSONSerialization JSONObjectWithData:[json dataUsingEncoding:NSUTF8StringEncoding] options:0 error:NULL] : nil;
     for (NSDictionary *g in [games isKindOfClass:[NSArray class]] ? games : @[])
         if ([g isKindOfClass:[NSDictionary class]] && [g[@"slug"] isEqual:slug] && [g[@"directory"] isKindOfClass:[NSString class]]) return g[@"directory"];
     return nil;

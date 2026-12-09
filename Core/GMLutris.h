@@ -36,8 +36,11 @@ NS_ASSUME_NONNULL_BEGIN
 // GOG's "Launch" shortcut there; and the slug it gives the game.
 + (NSString *)wineScriptFor:(GMGame *)game steps:(NSArray<GMInstallStep *> *)steps;
 + (NSString *)wineSlugFor:(GMGame *)game;
-// Where Lutris installed the game of a slug, or nil.
+// Where Lutris installed the game of a slug, or nil: from what lutris
+// --list-games --json prints, the list on lines of its own among Lutris's
+// log lines.
 + (nullable NSString *)directoryOfGame:(NSString *)slug lutris:(NSString *)lutris;
++ (nullable NSString *)directoryOfGame:(NSString *)slug inList:(NSString *)output;
 @end
 
 NS_ASSUME_NONNULL_END
