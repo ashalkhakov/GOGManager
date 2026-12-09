@@ -5,12 +5,14 @@
 
 @implementation GMPreferencesController {
     GMConnection *_connection;
+    GMInstaller *_installer;
 }
 
-- (instancetype)initWithConnection:(GMConnection *)connection
+- (instancetype)initWithConnection:(GMConnection *)connection installer:(GMInstaller *)installer
 {
     if ((self = [super initWithWindowNibName:@"Preferences"])) {
         _connection = connection;
+        _installer = installer;
         [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(refreshed:) name:GMConnectionDidRefreshNotification object:connection];
     }
     return self;
@@ -65,6 +67,9 @@
     _allowChangesBox.state = f.writable ? NSControlStateValueOn : NSControlStateValueOff;
     _allowChangesBox.enabled = f.root.length > 0;
     _folderField.stringValue = f.root.length ? f.root : @"None";
+    _installFolderField.stringValue = GMShownPath(_installer.installFolder);
+    _lutrisBox.hidden = ![GMThisOS() isEqual:@"linux"];
+    _lutrisBox.state = _installer.handToLutris ? NSControlStateValueOn : NSControlStateValueOff;
 }
 
 /* A period the menu has not (set by the command line): added, as it is. */
@@ -93,6 +98,27 @@
                        self->_statusField.stringValue = problem ? [@"Not saved on the server: " stringByAppendingString:problem] : @"";
                        [self->_connection refresh];
                    }];
+}
+
+- (IBAction)chooseInstallFolder:(id)sender
+{
+    NSOpenPanel *panel = [NSOpenPanel openPanel];
+    panel.canChooseDirectories = YES;
+    panel.canChooseFiles = NO;
+    panel.canCreateDirectories = YES;
+    panel.prompt = @"Choose";
+    panel.directoryURL = [NSURL fileURLWithPath:_installer.installFolder];
+    [panel beginSheetModalForWindow:self.window
+                  completionHandler:^(NSModalResponse r) {
+                      if (r != NSModalResponseOK || !panel.URL.path) return;
+                      self->_installer.installFolder = panel.URL.path;
+                      [self show];
+                  }];
+}
+
+- (IBAction)handToLutris:(id)sender
+{
+    _installer.handToLutris = _lutrisBox.state == NSControlStateValueOn;
 }
 
 - (IBAction)allowChanges:(id)sender

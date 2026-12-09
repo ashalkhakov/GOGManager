@@ -34,4 +34,17 @@ gm status "$library" > "$work/status" 2>/dev/null || fail "status after"
 grep -q '^Missing 0$' "$work/status" || { cat "$work/status" >&2; gm queue list >&2; fail "nothing missing after the fetch"; }
 [ -f "$library/kestrel_run/setup_kestrel_run_1.0.exe" ] || fail "the installer in its folder"
 gm queue list | grep -q ' done ' || fail "the queue lists what was done"
+
+# Installs: none yet; a game with no installer for this system refused
+gm installed > "$work/installed" 2>&1 || { cat "$work/installed" >&2; fail "installed"; }
+[ ! -s "$work/installed" ] || { cat "$work/installed" >&2; fail "nothing installed yet"; }
+gm run kestrel_run 2>&1 | grep -q 'is not installed here' || fail "run of a game not installed"
+if [ "$(uname -s)" != Windows_NT ] && [ "${OS:-}" != Windows_NT ]; then
+    code=0
+    gm install kestrel_run > "$work/install" 2>&1 || code=$?
+    [ $code -ne 0 ] && grep -q 'cannot install Kestrel Run' "$work/install" || { cat "$work/install" >&2; fail "a Windows game refused here ($code)"; }
+fi
+gm uninstall kestrel_run > "$work/uninstall" 2>&1 && fail "uninstalled a game not installed"
+grep -q "isn't installed" "$work/uninstall" || { cat "$work/uninstall" >&2; fail "why uninstall is refused"; }
+gm upgrade all | grep -q 'no installed game has an upgrade ready' || fail "upgrade all with nothing installed"
 echo "cli-check: all passed"

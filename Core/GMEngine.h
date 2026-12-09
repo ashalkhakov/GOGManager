@@ -75,6 +75,12 @@ NS_ASSUME_NONNULL_BEGIN
 - (nullable NSArray<GMSortFile *> *)reorganizeRun:(BOOL)run error:(NSString *_Nullable *_Nullable)error;
 // A user's mark: g:<id>, <id>:<set key>, <id>:<folded file name>.
 - (void)ignore:(NSString *)key on:(BOOL)on;
+// A machine's installs (GMInstalled records) in place of what it reported
+// before: nil, or why not.
+- (nullable NSString *)reportInstalls:(NSArray<NSDictionary *> *)records machine:(NSString *)machine name:(NSString *)name os:(NSString *)os;
+// A file's path in the library, whole at the size GOG lists (a game file's
+// id), or nil.
+- (nullable NSString *)pathOfFile:(NSString *)fileID;
 
 // The view worked out again, soon (several asks make one).
 - (void)viewChanged;

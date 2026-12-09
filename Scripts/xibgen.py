@@ -162,6 +162,13 @@ def progress(id, x, y, w, h, m=''):
 </progressIndicator>'''
 
 
+def bar(id, x, y, w, h, m=''):
+    return f'''<progressIndicator wantsLayer="YES" verticalHuggingPriority="750" maxValue="100" bezeled="NO" style="bar" identifier="{id}" id="{id}">
+  {frame(x, y, w, h)}
+  {mask(m)}
+</progressIndicator>'''
+
+
 def table(id, x, y, w, h, columns, m='', outline=False, multiple=True, menu=None, header=True, source_list=False, empty=True,
           resizing='lastColumnOnly', hscroll=True, row_height=None, cell_classes=None):
     # columns: (identifier, title, width[, alignment]); cell_classes: a
@@ -172,18 +179,23 @@ def table(id, x, y, w, h, columns, m='', outline=False, multiple=True, menu=None
         cid, title, cw = c[:3]
         align = c[3] if len(c) > 3 else 'left'
         cls = (cell_classes or {}).get(cid)
-        custom = f' customClass="{cls}"' if cls else ''
-        cols.append(f'''<tableColumn identifier="{cid}" width="{cw}" minWidth="30" maxWidth="2000" id="{id}{cid}Column">
+        custom = f' customClass="{cls}"' if cls and cls != 'check' else ''
+        data = f'''<buttonCell key="dataCell" type="check" bezelStyle="regularSquare" imagePosition="only" alignment="center" inset="2" id="{id}{cid}Cell">
+    <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
+    {font()}
+  </buttonCell>''' if cls == 'check' else f'''<textFieldCell key="dataCell" lineBreakMode="truncatingTail" selectable="YES" editable="NO" alignment="{align}" title="Text"{custom} id="{id}{cid}Cell">
+    {font()}
+    {CTC}
+    {CBG}
+  </textFieldCell>'''
+        minw = min(30, cw)
+        cols.append(f'''<tableColumn identifier="{cid}" width="{cw}" minWidth="{minw}" maxWidth="2000" id="{id}{cid}Column">
   <tableHeaderCell key="headerCell" lineBreakMode="truncatingTail" borderStyle="border" alignment="{align}" title="{esc(title)}">
     {font()}
     <color key="textColor" name="headerTextColor" catalog="System" colorSpace="catalog"/>
     <color key="backgroundColor" name="headerColor" catalog="System" colorSpace="catalog"/>
   </tableHeaderCell>
-  <textFieldCell key="dataCell" lineBreakMode="truncatingTail" selectable="YES" editable="NO" alignment="{align}" title="Text"{custom} id="{id}{cid}Cell">
-    {font()}
-    {CTC}
-    {CBG}
-  </textFieldCell>
+  {data}
   <tableColumnResizingMask key="resizingMask" resizeWithTable="YES" userResizable="YES"/>
 </tableColumn>''')
     attrs = ''
@@ -372,12 +384,13 @@ def sep(id):
     return f'<menuItem isSeparatorItem="YES" id="{id}"/>'
 
 
-def submenu(id, title, items, special=None):
+def submenu(id, title, items, special=None, delegate=False):
     sp = f' systemMenu="{special}"' if special else ''
     its = f'\n    <items>\n{chr(10).join(items)}\n    </items>' if items else ''
+    conn = f'\n    <connections><outlet property="delegate" destination="-2" id="{id}Delegate"/></connections>' if delegate else ''
     return f'''<menuItem title="{esc(title)}" id="{id}Item">
   <modifierMask key="keyEquivalentModifierMask"/>
-  <menu key="submenu" title="{esc(title)}"{sp} id="{id}">{its}
+  <menu key="submenu" title="{esc(title)}"{sp} id="{id}">{its}{conn}
   </menu>
 </menuItem>'''
 
@@ -420,9 +433,11 @@ PW, PH = W - SIDE - 1, H - BOTTOM
 sidebar = table('sidebar', 0, 0, SIDE, PH, [('title', 'Place', 140), ('count', 'Count', 34, 'right')], outline=True, multiple=False,
                 header=False, source_list=True, empty=False, resizing='firstColumnOnly', hscroll=False)
 
-GAMES = 360
-games = table('gamesTable', 0, 0, GAMES, PH - 40, [('title', 'Game', 180), ('status', 'Status', 96), ('fetch', 'To Fetch', 70, 'right')],
-              menu='gamesMenu', resizing='firstColumnOnly', row_height=26, cell_classes={'title': 'GMIconTitleCell', 'status': 'GMCenteredCell', 'fetch': 'GMCenteredCell'})
+GAMES = 450
+games = table('gamesTable', 0, 0, GAMES, PH - 40, [('title', 'Game', 180), ('status', 'Status', 96), ('fetch', 'To Fetch', 70, 'right'),
+                                                   ('installed', 'Installed', 90)],
+              menu='gamesMenu', resizing='firstColumnOnly', row_height=26,
+              cell_classes={'title': 'GMIconTitleCell', 'status': 'GMCenteredCell', 'fetch': 'GMCenteredCell', 'installed': 'GMCenteredCell'})
 files = table('filesOutline', 0, 0, PW - GAMES - 1, PH - 40, [('name', 'File', 200), ('category', 'Status', 96), ('os', 'System', 64),
                                                               ('language', 'Language', 76), ('size', 'Size', 70, 'right')],
               outline=True, menu='filesMenu', resizing='firstColumnOnly')
@@ -432,6 +447,8 @@ library = '\n'.join([
     button('recycleButton', 12, 6, 124, 32, 'Move to Bin…', 'recycle:', 'flexibleMaxX flexibleMaxY'),
     button('ignoreButton', 138, 6, 130, 32, 'Ignore', 'ignore:', 'flexibleMaxX flexibleMaxY'),
     button('verifyButton', 270, 6, 90, 32, 'Verify', 'verify:', 'flexibleMaxX flexibleMaxY'),
+    button('installButton', 362, 6, 120, 32, 'Install…', 'installOrUpgrade:', 'flexibleMaxX flexibleMaxY'),
+    button('playButton', 484, 6, 80, 32, 'Play', 'play:', 'flexibleMaxX flexibleMaxY'),
     button('primaryButton', PW - 12 - 190, 6, 190, 32, 'Update All', 'primaryAction:', 'flexibleMinX flexibleMaxY'),
 ])
 downloads = '\n'.join([
@@ -469,6 +486,16 @@ tb = toolbar('GOGManager-Main-Toolbar', [
 
 menus = '\n'.join([
     context_menu('gamesMenu', [
+        item('gamesPlay', 'Play', 'play:', target='-2'),
+        submenu('gamesPlayProgramMenu', 'Play Program', [item('gamesPlayProgram', 'Program', 'playProgram:', target='-2')], delegate=True),
+        submenu('gamesDefaultProgramMenu', 'Default Program', [item('gamesDefaultProgram', 'Program', 'makeDefaultProgram:', target='-2')],
+                delegate=True),
+        item('gamesShowInstall', 'Show Install Folder', 'showInstallFolder:', target='-2'),
+        sep('gamesPlaySep'),
+        item('gamesInstall', 'Install…', 'installGame:', target='-2'),
+        item('gamesUpgrade', 'Upgrade…', 'upgradeGame:', target='-2'),
+        item('gamesUninstall', 'Uninstall…', 'uninstallGame:', target='-2'),
+        sep('gamesInstallSep'),
         item('gamesDownload', 'Download', 'downloadSelected:', target='-2'),
         item('gamesVerify', 'Verify Files', 'verify:', target='-2'),
         sep('gamesSep'),
@@ -476,6 +503,8 @@ menus = '\n'.join([
         item('gamesRecycle', 'Move Old Installers to Bin…', 'recycle:', target='-2'),
     ]),
     context_menu('filesMenu', [
+        item('filesInstall', 'Install…', 'installGame:', target='-2'),
+        sep('filesSep'),
         item('filesDownload', 'Download', 'downloadSelected:', target='-2'),
         item('filesRecycle', 'Move to Bin…', 'recycle:', target='-2'),
     ]),
@@ -488,7 +517,7 @@ menus = '\n'.join([
 ])
 outlets = [(o, o) for o in ['sidebar', 'mainSplit', 'libraryPage', 'downloadsPage', 'activityPage', 'searchField', 'syncButton', 'scanButton',
                             'gogButton', 'gamesTable', 'filesOutline', 'primaryButton', 'downloadButton', 'ignoreButton', 'verifyButton',
-                            'recycleButton', 'queueTable', 'pauseButton', 'retryButton', 'removeButton', 'clearButton', 'pauseAllButton',
+                            'recycleButton', 'installButton', 'playButton', 'queueTable', 'pauseButton', 'retryButton', 'removeButton', 'clearButton', 'pauseAllButton',
                             'activitiesTable', 'reportView', 'statusField', 'accountField', 'progress']]
 outlets.append(('window', 'mainWindow'))
 win = window('mainWindow', 'GOGManager', W, H, content, extra='\n' + tb, minsize=(820, 420))
@@ -496,7 +525,7 @@ write('MainWindow.xib', document('GMMainWindowController', outlets, win + '\n' +
 
 # Preferences.xib: labels on the left, right-aligned with colons; the
 # controls in a column beside them (the HIG's Preferences layout).
-W, H = 560, 520
+W, H = 560, 604
 LX, LW = 20, 160    # the labels' column
 CX = LX + LW + 8    # the controls'
 rows = []
@@ -553,8 +582,17 @@ y -= 34
 rows.append(label('allowChangesNote', CX + 18, y, W - CX - 38, 30,
                   'Downloads go into it, and reissued installers are moved into old/<date>/ in their game’s folder. Every change is logged.',
                   wrap=True, small=True, secondary=True, selectable=False))
+y -= 12
+rows.append(separator('separator3', 20, y, W - 40))
+y -= 30
+row_label('installFolderLabel', 'Install games in:', y)
+rows.append(label('installFolderField', CX, y + 1, W - CX - 20 - 96, 17, '', 'widthSizable'))
+rows.append(button('chooseInstallFolder', W - 20 - 90, y - 7, 90, 32, 'Choose…', 'chooseInstallFolder:', 'flexibleMinX'))
+y -= 26
+rows.append(check('lutrisBox', CX, y, W - CX - 20, 18, 'Hand games with only Windows installers to Lutris', 'handToLutris:'))
 rows.append(label('statusField', 20, 14, W - 40, 30, '', 'widthSizable', wrap=True, small=True, secondary=True))
-outlets = [(o, o) for o in ['languagesField', 'syncEveryPopUp', 'parallelPopUp', 'allowChangesBox', 'folderField', 'statusField']]
+outlets = [(o, o) for o in ['languagesField', 'syncEveryPopUp', 'parallelPopUp', 'allowChangesBox', 'folderField', 'statusField',
+                            'installFolderField', 'lutrisBox']]
 outlets.append(('window', 'prefsWindow'))
 write('Preferences.xib', document('GMPreferencesController', outlets,
                                   window('prefsWindow', 'Preferences', W, H, '\n'.join(rows), resizable=False)))
@@ -572,6 +610,26 @@ c = '\n'.join([
 ])
 outlets = [(o, o) for o in ['addressField', 'statusField', 'signInButton', 'cancelButton']] + [('window', 'gogWindow')]
 write('GOGSignIn.xib', document('GMGOGSignInController', outlets, window('gogWindow', 'Sign In to GOG', W, H, c, resizable=False)))
+
+# InstallSheet.xib: a sheet on the main window
+W, H = 620, 460
+c = '\n'.join([
+    label('headField', 20, H - 36, W - 40, 17, 'Install', 'widthSizable flexibleMinY', bold=True, selectable=False),
+    label('whereField', 20, H - 56, W - 40, 14, '', 'widthSizable flexibleMinY', small=True, secondary=True),
+    table('stepsTable', 20, 214, W - 40, H - 56 - 8 - 214, [('on', '', 22, 'center'), ('step', 'Step', 350), ('state', 'State', 197)],
+          multiple=False, hscroll=False, cell_classes={'on': 'check'}),
+    label('notesField', 20, 98, W - 40, 108, '', 'widthSizable flexibleMaxY', wrap=True, small=True, secondary=True),
+    label('statusField', 20, 74, W - 40, 16, '', 'widthSizable flexibleMaxY', small=True),
+    bar('progressBar', 20, 56, W - 40, 12, 'widthSizable flexibleMaxY'),
+    button('showLogButton', 14, 4, 110, 32, 'Show Log', 'showLog:', 'flexibleMaxX'),
+    button('showFolderButton', 126, 4, 120, 32, 'Show Folder', 'showFolder:', 'flexibleMaxX'),
+    button('skipVerifyButton', W - 214 - 136, 4, 134, 32, 'Skip Verifying', 'skipVerifying:', 'flexibleMinX'),
+    button('cancelButton', W - 214, 4, 100, 32, 'Cancel', 'cancel:', 'flexibleMinX', escape_key=True),
+    button('goButton', W - 112, 4, 100, 32, 'Install', 'go:', 'flexibleMinX', key='&#13;'),
+])
+outlets = [(o, o) for o in ['headField', 'whereField', 'stepsTable', 'notesField', 'statusField', 'progressBar', 'goButton', 'cancelButton',
+                            'skipVerifyButton', 'showLogButton', 'showFolderButton']] + [('window', 'installWindow')]
+write('InstallSheet.xib', document('GMInstallSheetController', outlets, window('installWindow', 'Install', W, H, c, resizable=False)))
 
 # ConnectPanel.xib (owned by the app delegate)
 W, H = 480, 206
@@ -642,10 +700,11 @@ menus = [
         item('goMissing', 'Missing', 'showPlace:', '2', tag=1),
         item('goDownloaded', 'Downloaded', 'showPlace:', '3', tag=2),
         item('goAll', 'All Games', 'showPlace:', '4', tag=3),
-        item('goOld', 'Old Installers', 'showPlace:', '5', tag=4),
+        item('goInstalled', 'Installed', 'showPlace:', '5', tag=7),
+        item('goOld', 'Old Installers', 'showPlace:', '6', tag=4),
         sep('s9'),
-        item('goDownloads', 'Downloads', 'showPlace:', '6', tag=5),
-        item('goActivity', 'Activity', 'showPlace:', '7', tag=6),
+        item('goDownloads', 'Downloads', 'showPlace:', '7', tag=5),
+        item('goActivity', 'Activity', 'showPlace:', '8', tag=6),
     ]),
     submenu('libraryMenu', 'Library', [
         item('syncItem', 'Sync', 'sync:', 'r'),
@@ -660,6 +719,13 @@ menus = [
         item('verifyItem', 'Verify Files', 'verify:'),
         item('ignoreItem', 'Ignore Game', 'ignore:'),
         item('recycleItem', 'Move Old Installers to Bin…', 'recycle:'),
+        sep('s11b'),
+        item('playItem', 'Play', 'play:'),
+        item('showInstallItem', 'Show Install Folder', 'showInstallFolder:'),
+        item('installItem', 'Install…', 'installGame:'),
+        item('upgradeItem', 'Upgrade…', 'upgradeGame:'),
+        item('uninstallItem', 'Uninstall…', 'uninstallGame:'),
+        item('upgradeAllItem', 'Upgrade All Installed…', 'upgradeAll:'),
         sep('s12'),
         item('signInItem', 'Sign In to GOG…', 'signInToGOG:'),
         item('signOutItem', 'Sign Out of GOG…', 'signOutOfGOG:'),

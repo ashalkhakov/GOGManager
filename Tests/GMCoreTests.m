@@ -277,6 +277,48 @@ static NSDictionary *fakeControl(NSDictionary *what)
     for (NSPersistentStore *ps in store.coordinator.persistentStores) [store.coordinator removePersistentStore:ps error:NULL];
 }
 
+/* A store made with the second model (before Install) opens with the
+   current one, its queue kept, and takes a machine's installs. */
+- (void)testMigrationFromSecond
+{
+    NSString *momd = GMMomd();
+    XCTAssertTrue(momd.length, @"no model: GM_MOMD");
+    if (!momd.length) return;
+    NSString *data = GMTemp(@"migrate2");
+    NSURL *url = [NSURL fileURLWithPath:[data stringByAppendingPathComponent:@"GOGManager.sqlite"]];
+    NSError *error = nil;
+    @autoreleasepool {
+        GMStore *old = [GMStore storeAtURL:url model:[NSURL fileURLWithPath:[momd stringByAppendingPathComponent:@"GOGManager2.mom"]] error:&error];
+        XCTAssertTrue(old && !old.model.entitiesByName[@"Install"], @"the second model: %@", error);
+        if (!old) return;
+        NSManagedObjectContext *ctx = [old newContext];
+        [ctx performBlockAndWait:^{
+            NSManagedObject *it = [NSEntityDescription insertNewObjectForEntityForName:@"QueueItem" inManagedObjectContext:ctx];
+            [it setValue:@42 forKey:@"itemID"];
+            [it setValue:@"Kestrel Run" forKey:@"title"];
+            [it setValue:@"7" forKey:@"shares"];
+            NSError *e = nil;
+            XCTAssertTrue([ctx save:&e], @"%@", e);
+        }];
+        for (NSPersistentStore *ps in old.coordinator.persistentStores) [old.coordinator removePersistentStore:ps error:NULL];
+    }
+    GMStore *store = [GMStore storeAtURL:url model:[NSURL fileURLWithPath:momd] error:&error];
+    XCTAssertTrue(store && store.model.entitiesByName[@"Install"], @"migrated: %@", error);
+    if (!store) return;
+    NSManagedObjectContext *ctx = [store newContext];
+    [ctx performBlockAndWait:^{
+        NSArray<GMQueueItem *> *items = [GMQueueItem allIn:ctx];
+        XCTAssertTrue(items.count == 1 && items[0].itemID == 42 && [items[0].shares isEqual:@"7"], @"%lu items", (unsigned long)items.count);
+        NSArray *records = @[ @{ @"id": @1207658924, @"name": @"Kestrel Run", @"path": @"C:\\Games\\Kestrel Run" } ];
+        XCTAssertTrue([GMInstall replaceForMachine:@"m1" name:@"den" os:@"windows" records:records in:ctx]);
+        NSError *e = nil;
+        XCTAssertTrue([ctx save:&e], @"%@", e);
+        NSArray *names = [GMInstall machineNamesHaving:1207658924 among:[ctx executeFetchRequest:[NSFetchRequest fetchRequestWithEntityName:@"Install"] error:NULL] except:nil];
+        XCTAssertEqualObjects(names, @[ @"den" ]);
+    }];
+    for (NSPersistentStore *ps in store.coordinator.persistentStores) [store.coordinator removePersistentStore:ps error:NULL];
+}
+
 @end
 
 @interface GMLibraryTests : XCTestCase
@@ -430,7 +472,7 @@ static NSDictionary *fakeControl(NSDictionary *what)
             }
         }
     }];
-    NSString *germanID = [NSString stringWithFormat:@"%lld", germanItem];
+    NSString *germanID = [NSString stringWithFormat:@"%lld", (long long)germanItem];
     XCTAssertTrue(germanItem && frenchItem && [shares isEqual:germanID], @"shares %@ (German item %@)", shares, germanID);
     XCTAssertTrue(![shared removeItem:germanItem]);
     XCTAssertTrue([shared waitIdle:120], @"%@", queueStates(ctx));

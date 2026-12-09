@@ -11,6 +11,8 @@
 #import "GMSession.h"
 #import "GMUpdater.h"
 #include <string.h>
+#include <unistd.h>
+#import "GMInstallSheetController.h"
 #import <ODataSync/ODataSignIn.h>
 
 /* The self-test's sign-ins, kept in memory: never the user's Keychain. */
@@ -37,6 +39,7 @@
     GMPreferencesController *_preferences;
     NSURL *_signInPage;
     NSString *_selfTest;  // the server to test against, or nil
+    NSString *_selfTestFolder;
     GMUpdater *_updater;
 }
 
@@ -82,9 +85,15 @@ enum { GMCheckForUpdatesTag = 1001 };
     if (at != NSNotFound && at + 1 < args.count) {
         _selfTest = args[at + 1];
         _connection.secrets = [[GMMemorySecrets alloc] init];
+        _connection.remembersServer = NO;
+        // Its installs, machine and choices in a folder of its own: never the user's
+        _selfTestFolder = [NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"gm-selftest-%d", getpid()]];
+        [GMInstalls setFolder:[_selfTestFolder stringByAppendingPathComponent:@"data"]];
+        _installer = [[GMInstaller alloc] initWithConnection:_connection];
         [self selfTest];
         return;
     }
+    _installer = [[GMInstaller alloc] initWithConnection:_connection];
     NSString *server = [[NSUserDefaults standardUserDefaults] stringForKey:@"ServerURL"];
     if (server.length) {
         [self connectTo:server];
@@ -182,7 +191,7 @@ enum { GMCheckForUpdatesTag = 1001 };
         [self showConnectPanel:nil];
         return;
     }
-    if (!_main || _main.connection != _connection) _main = [[GMMainWindowController alloc] initWithConnection:_connection];
+    if (!_main || _main.connection != _connection) _main = [[GMMainWindowController alloc] initWithConnection:_connection installer:_installer];
     [_main showWindow:nil];
 }
 
@@ -192,7 +201,7 @@ enum { GMCheckForUpdatesTag = 1001 };
         [self showConnectPanel:nil];
         return;
     }
-    if (!_preferences) _preferences = [[GMPreferencesController alloc] initWithConnection:_connection];
+    if (!_preferences) _preferences = [[GMPreferencesController alloc] initWithConnection:_connection installer:_installer];
     [_preferences showWindow:nil];
 }
 
@@ -277,12 +286,13 @@ static void GMExpect(BOOL ok, NSString *what)
     [self expectOutlets:self names:@[ @"connectPanel", @"serverField", @"connectStatusField", @"codeField", @"connectButton", @"cancelConnectButton",
                                       @"openPageButton" ] of:@"ConnectPanel.xib"];
     [self expectReturn:_connectButton escape:_cancelConnectButton in:_connectPanel of:@"ConnectPanel.xib"];
-    GMMainWindowController *main = [[GMMainWindowController alloc] initWithConnection:_connection];
+    GMMainWindowController *main = [[GMMainWindowController alloc] initWithConnection:_connection installer:_installer];
     GMExpect(main.window != nil, @"MainWindow.xib does not load");
     [self expectOutlets:main
                   names:@[ @"sidebar", @"mainSplit", @"libraryPage", @"downloadsPage", @"activityPage", @"syncButton", @"scanButton", @"progress",
                            @"statusField", @"searchField", @"accountField", @"gogButton", @"gamesTable", @"filesOutline", @"primaryButton",
-                           @"downloadButton", @"ignoreButton", @"verifyButton", @"recycleButton", @"queueTable", @"pauseButton", @"retryButton",
+                           @"downloadButton", @"ignoreButton", @"verifyButton", @"recycleButton", @"installButton", @"playButton", @"queueTable",
+                           @"pauseButton", @"retryButton",
                            @"removeButton", @"clearButton", @"pauseAllButton", @"activitiesTable", @"reportView" ]
                      of:@"MainWindow.xib"];
     GMExpect(main.gamesTable.dataSource == (id)main && main.queueTable.dataSource == (id)main && main.filesOutline.dataSource == (id)main &&
@@ -295,21 +305,41 @@ static void GMExpect(BOOL ok, NSString *what)
     GMExpect(main.window.toolbar.items.count >= 5, [NSString stringWithFormat:@"MainWindow.xib: the toolbar has %lu items", (unsigned long)main.window.toolbar.items.count]);
     for (NSTableView *t in @[ main.gamesTable, main.filesOutline, main.queueTable ]) {
         GMExpect(t.menu.numberOfItems > 0, [NSString stringWithFormat:@"MainWindow.xib: %@ has no context menu", t.identifier]);
-        for (NSMenuItem *item in t.menu.itemArray) {
+        NSMutableArray *items = [t.menu.itemArray mutableCopy];
+        while (items.count) {
+            NSMenuItem *item = items.lastObject;
+            [items removeLastObject];
+            if (item.submenu) {
+                GMExpect(item.submenu.delegate == (id)main, [NSString stringWithFormat:@"MainWindow.xib: %@'s %@ is not filled by the controller", t.identifier, item.title]);
+                [items addObjectsFromArray:item.submenu.itemArray];
+                continue;
+            }
             GMExpect(item.isSeparatorItem || (item.target == (id)main && [main respondsToSelector:item.action]),
                      [NSString stringWithFormat:@"MainWindow.xib: %@'s %@ is not the controller's", t.identifier, item.title]);
         }
     }
     [self expectAnswered:menu by:@[ main, main.window, NSApp, self ] of:@"MainMenu.xib"];
-    GMPreferencesController *prefs = [[GMPreferencesController alloc] initWithConnection:_connection];
+    GMPreferencesController *prefs = [[GMPreferencesController alloc] initWithConnection:_connection installer:_installer];
     GMExpect(prefs.window != nil, @"Preferences.xib does not load");
-    [self expectOutlets:prefs names:@[ @"languagesField", @"parallelPopUp", @"syncEveryPopUp", @"allowChangesBox", @"folderField", @"statusField" ] of:@"Preferences.xib"];
+    [self expectOutlets:prefs
+                  names:@[ @"languagesField", @"parallelPopUp", @"syncEveryPopUp", @"allowChangesBox", @"folderField", @"statusField", @"installFolderField",
+                           @"lutrisBox" ]
+                     of:@"Preferences.xib"];
     GMExpect(prefs.checkboxes.count == 15, [NSString stringWithFormat:@"Preferences.xib: %lu of 15 settings' checkboxes", (unsigned long)prefs.checkboxes.count]);
     GMExpect(prefs.parallelPopUp.numberOfItems == 6 && prefs.syncEveryPopUp.numberOfItems >= 5, @"Preferences.xib: the pop-up menus' items are missing");
     GMGOGSignInController *gog = [[GMGOGSignInController alloc] initWithConnection:_connection];
     GMExpect(gog.window != nil, @"GOGSignIn.xib does not load");
     [self expectOutlets:gog names:@[ @"addressField", @"statusField", @"signInButton", @"cancelButton" ] of:@"GOGSignIn.xib"];
     [self expectReturn:gog.signInButton escape:gog.cancelButton in:gog.window of:@"GOGSignIn.xib"];
+    GMInstallSheetController *sheet = main.installSheet;
+    GMExpect(sheet.window != nil, @"InstallSheet.xib does not load");
+    [self expectOutlets:sheet
+                  names:@[ @"headField", @"whereField", @"stepsTable", @"notesField", @"statusField", @"progressBar", @"goButton", @"cancelButton",
+                           @"skipVerifyButton", @"showLogButton", @"showFolderButton" ]
+                     of:@"InstallSheet.xib"];
+    [self expectReturn:sheet.goButton escape:sheet.cancelButton in:sheet.window of:@"InstallSheet.xib"];
+    GMExpect(sheet.stepsTable.dataSource == (id)sheet && [[sheet.stepsTable tableColumnWithIdentifier:@"on"].dataCell isKindOfClass:[NSButtonCell class]],
+             @"InstallSheet.xib: the steps' table is not its controller's, or has no checkboxes");
 
     // Against the server: connected, signed in to GOG, synced, downloads
     __block NSString *problem = @"";
@@ -327,7 +357,9 @@ static void GMExpect(BOOL ok, NSString *what)
     for (NSMenuItem *item in go.itemArray) {
         if (item.isSeparatorItem) continue;
         [main showPlace:item];
-        NSView *page = item.tag < GMViewCount ? main.libraryPage : item.tag == GMPlaceDownloads ? main.downloadsPage : main.activityPage;
+        NSView *page = item.tag < GMViewCount || item.tag == GMPlaceInstalled ? main.libraryPage
+                       : item.tag == GMPlaceDownloads                     ? main.downloadsPage
+                                                                          : main.activityPage;
         GMExpect(main.place == item.tag && !page.isHidden && main.sidebar.selectedRow >= 0,
                  [NSString stringWithFormat:@"Go > %@ (tag %ld) does not show its page: place %ld, page %s, sidebar row %ld", item.title, (long)item.tag,
                                             (long)main.place, page.isHidden ? "hidden" : "shown", (long)main.sidebar.selectedRow]);
@@ -376,6 +408,8 @@ static void GMExpect(BOOL ok, NSString *what)
              } seconds:180],
              @"the downloads did not finish");
 
+    [self expectInstalls:main];
+
     // The Downloads page lists them; Pause All, as the server has it
     [main selectPlace:GMPlaceDownloads];
     GMExpect([self until:^BOOL { return main.queueTable.numberOfRows == (NSInteger)[self->_connection all:@"QueueItem"].count; } seconds:30],
@@ -397,12 +431,85 @@ static void GMExpect(BOOL ok, NSString *what)
     [self finishSelfTest];
 }
 
-/* The main window as drawn, its toolbar too, into a PNG. */
+/* The installers fetched from the server as the app is signed in to it;
+   and (where installs are recorded, not registered) one recorded here,
+   listed as installed, reported, and uninstalled through the sheet. */
+- (void)expectInstalls:(GMMainWindowController *)main
+{
+    __block id fetched = nil;
+    id<GMInstallSource> source = [_installer source];
+    NSString *into = [_selfTestFolder stringByAppendingPathComponent:@"fetched"];
+    [_connection read:^id(NSManagedObjectContext *c) {
+        GMGame *g = [GMConnection all:@"Game" where:[NSPredicate predicateWithFormat:@"gogID == 1003"] in:c].firstObject;
+        GMFileSet *set = nil;
+        for (GMFileSet *s in g.orderedSets)
+            if (!set && [s isGameInstallerFor:@"windows"]) set = s;
+        NSString *program = nil, *problem = nil;
+        NSInteger unchecked = 0;
+        NSString *folder = [source partsOf:set into:into program:&program verify:^BOOL { return YES; } unchecked:&unchecked progress:nil stop:nil problem:&problem];
+        if (!folder) return [NSError errorWithDomain:@"GOGManager" code:1 userInfo:@{ NSLocalizedDescriptionKey: problem ?: @"no set" }];
+        return @[ program, @(set.bytes) ];
+    }
+                 done:^(id r, NSString *p) {
+                     fetched = r ?: p ?: @"nothing";
+                 }];
+    GMExpect([self until:^BOOL { return fetched != nil; } seconds:60], @"fetching an installer from the server timed out");
+    GMExpect([fetched isKindOfClass:[NSArray class]] &&
+                 [[[NSFileManager defaultManager] attributesOfItemAtPath:fetched[0] error:NULL] fileSize] == [fetched[1] unsignedLongLongValue],
+             [NSString stringWithFormat:@"Kestrel Run's installer not fetched from the server: %@", fetched]);
+
+#ifndef _WIN32
+    NSString *game = [_selfTestFolder stringByAppendingPathComponent:@"games/Kestrel Run"];
+    [[NSFileManager defaultManager] createDirectoryAtPath:game withIntermediateDirectories:YES attributes:nil error:NULL];
+    NSString *start = [game stringByAppendingPathComponent:@"start.sh"];
+    [@"#!/bin/sh\n" writeToFile:start atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+    NSDictionary *record = @{ @"id": @1003, @"name": @"Kestrel Run", @"path": game, @"version": @"1.0", @"language": @"English", @"origin": @"unpacked",
+                              @"programs": @[ @{ @"name": @"Kestrel Run", @"path": start, @"primary": @YES } ] };
+    GMExpect([GMInstalls record:[GMInstalled installedFromRecord:record] inFile:[GMInstalls recordFile]], @"the install couldn't be recorded");
+    [_installer refresh];
+    [main selectPlace:GMPlaceInstalled];
+    GMExpect([self until:^BOOL { return main.shownGames.count == 1; } seconds:30] && [((GMGame *)main.shownGames.firstObject).title isEqual:@"Kestrel Run"],
+             [NSString stringWithFormat:@"Installed lists %lu games, not Kestrel Run", (unsigned long)main.shownGames.count]);
+    GMExpect([[_installer whereInstalled:1003] isEqual:@"Here"], [@"Kestrel Run is installed at: " stringByAppendingString:[_installer whereInstalled:1003]]);
+    NSString *me = _installer.machine.machineID;
+    GMExpect([self until:^BOOL {
+                 NSArray *on = [self->_connection all:@"Install" where:[NSPredicate predicateWithFormat:@"machine == %@ AND gogID == 1003", me]];
+                 return on.count == 1;
+             } seconds:30],
+             @"the server has not this machine's install of Kestrel Run");
+
+    [main.gamesTable selectRowIndexes:[NSIndexSet indexSetWithIndex:0] byExtendingSelection:NO];
+    [main uninstallGame:nil];
+    GMInstallSheetController *sheet = main.installSheet;
+    GMExpect([self until:^BOOL { return sheet.task.stage == GMTaskReady && (!sheet.goButton.isHidden || sheet.task.plan.refusal); } seconds:30] &&
+                 !sheet.task.plan.refusal,
+             [NSString stringWithFormat:@"Uninstall's plan not ready: %@", sheet.task.plan.refusal ?: sheet.headField.stringValue]);
+    NSString *shot = [NSProcessInfo processInfo].environment[@"GM_SCREENSHOT"];
+    if (shot.length) [self picture:[shot.stringByDeletingPathExtension stringByAppendingString:@"-uninstall.png"] of:sheet.window];
+    [sheet go:nil];
+    GMExpect([self until:^BOOL { return sheet.task.stage == GMTaskDone; } seconds:30], @"the uninstall did not finish");
+    GMExpect(![[NSFileManager defaultManager] fileExistsAtPath:game] && sheet.task.plan.steps.firstObject.status == GMStepDone,
+             [NSString stringWithFormat:@"Kestrel Run not uninstalled: %@", sheet.notesField.stringValue]);
+    GMExpect([self until:^BOOL { return [sheet.cancelButton.title isEqual:@"Close"]; } seconds:10], @"the finished sheet has no Close");
+    [sheet cancel:nil];
+    GMExpect([self until:^BOOL {
+                 return [self->_connection all:@"Install" where:[NSPredicate predicateWithFormat:@"machine == %@", me]].count == 0;
+             } seconds:30],
+             @"the server still has this machine's install after the uninstall");
+#endif
+}
+
+/* The main window as drawn, its toolbar too, into a PNG; or a window. */
 - (void)picture:(NSString *)path
 {
     [_main.connection refresh];
     [self until:^BOOL { return NO; } seconds:1];
-    NSView *view = _main.window.contentView;  // id on GNUstep
+    [self picture:path of:_main.window];
+}
+
+- (void)picture:(NSString *)path of:(NSWindow *)window
+{
+    NSView *view = window.contentView;  // id on GNUstep
 #ifndef GNUSTEP
     view = view.superview ?: view;  // the toolbar too (GNUstep's frame view draws nothing offscreen)
 #endif
@@ -440,6 +547,7 @@ static void GMExpect(BOOL ok, NSString *what)
             GMExpect(NO, [@"the pictures: " stringByAppendingString:e.reason ?: e.name]);  // not left running
         }
     }
+    if (_selfTestFolder) [[NSFileManager defaultManager] removeItemAtPath:_selfTestFolder error:NULL];
     fprintf(stderr, "self-test: %s\n", GMFailures ? "failed" : "all passed");
     exit(GMFailures ? 1 : 0);
 }

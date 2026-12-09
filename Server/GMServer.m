@@ -32,6 +32,10 @@
 //   AllowAnonymous  NO: a request that names no one is refused, once a
 //                sign-in is set (default YES, for trying it out)
 //
+// Besides the OData service, GET /files/<id> sends a game file (a
+// GameFile's id) from the library, whole at the size GOG lists, or a 404;
+// with the service's sign-in (AllowAnonymous NO: a principal).
+//
 // The GOG token never leaves the Data folder: the store (and so the API)
 // has only who is signed in, and until when.
 //
@@ -40,6 +44,7 @@
 #import <ODataService/ODataServer.h>
 #import <ODataKit/ODataError.h>
 #import "GMEngine.h"
+#import "GMChecksum.h"
 #include <dlfcn.h>
 #include <stdlib.h>
 
@@ -76,6 +81,9 @@
 //   Recycle(Paths, Delete, OnlyCopy, Run)  old installers into the bin
 //   Reorganize(Run)                  the folder's installers moved into
 //                                    their games' folders (GMSort.h)
+//   ReportInstalls(Machine, Name, Os, Installs)  a machine's installs (its
+//                                    id, name, OS; GMInstalled records) in
+//                                    place of what it reported before
 //
 // A refusal is a 400 with the reason as its message.
 @protocol GMServerActions <ODataActions>
@@ -104,6 +112,7 @@
 // only the plan. Each file: {Path, Folder, Title, Size, Status, Moves,
 // Done, Error}.
 - (NSArray *)reorganizeWithRun:(BOOL)run reply:(ODataReply *)reply;
+- (void)reportInstallsWithMachine:(NSString *)machine name:(NSString *)name os:(NSString *)os installs:(NSArray *)installs reply:(ODataReply *)reply;
 @end
 
 @protocol GMServerFunctions <ODataFunctions>
@@ -131,7 +140,8 @@ static NSError *GMRefusal(NSString *why)
               @"verifyWithFiles:reply:.files": @"Collection(Edm.String)",
               @"recycleWithPaths:delete:onlyCopy:run:reply:.paths": @"Collection(Edm.String)",
               @"recycleWithPaths:delete:onlyCopy:run:reply:": @"Collection(Edm.Untyped)",
-              @"reorganizeWithRun:reply:": @"Collection(Edm.Untyped)" };
+              @"reorganizeWithRun:reply:": @"Collection(Edm.Untyped)",
+              @"reportInstallsWithMachine:name:os:installs:reply:.installs": @"Collection(Edm.Untyped)" };
 }
 
 - (NSString *)signInWithAddress:(NSString *)address reply:(ODataReply *)reply
@@ -274,6 +284,12 @@ static NSError *GMRefusal(NSString *why)
     return r;
 }
 
+- (void)reportInstallsWithMachine:(NSString *)machine name:(NSString *)name os:(NSString *)os installs:(NSArray *)installs reply:(ODataReply *)reply
+{
+    NSString *why = [_engine reportInstalls:installs ?: @[] machine:machine name:name os:os];
+    if (why) [reply failWithError:GMRefusal(why)];
+}
+
 - (NSDictionary *)status:(ODataReply *)reply
 {
     GMToken *t = _engine.session.token;
@@ -284,6 +300,24 @@ static NSError *GMRefusal(NSString *why)
 - (NSString *)signInAddress:(ODataReply *)reply
 {
     return GMAuthURL;
+}
+
+@end
+
+@interface GMFileHandler : NSObject <HSHandler>
+@property (nonatomic, strong) GMEngine *engine;
+@end
+
+@implementation GMFileHandler
+
+- (void)handleRequest:(HSRequest *)request reply:(HSReply *)reply
+{
+    NSString *path = [_engine pathOfFile:request.pathParameters[@"id"] ?: @""];
+    if (!path || ![[NSFileManager defaultManager] isReadableFileAtPath:path]) {
+        [reply failWithError:HSError(404, @"no such file in the library")];
+        return;
+    }
+    [reply finishWithResponse:[HSResponse responseWithFile:[NSURL fileURLWithPath:path] contentType:@"application/octet-stream" status:200]];
 }
 
 @end
@@ -414,8 +448,20 @@ static NSError *GMServerError(NSInteger code, NSString *message) {
     [modules addObject:[[ODataServiceModule alloc] initWithService:_service]];
 }
 
+- (void)configureRouter:(HSRouter *)router {
+    [super configureRouter:router];
+    GMFileHandler *files = [[GMFileHandler alloc] init];
+    files.engine = _engine;
+    HSRoute *route = [HSRoute routeWithMethod:@"GET" path:@"/files/:id" handler:files];
+    route.requiresPrincipal = !_service.allowsAnonymousRequests;
+    [router insertRoute:route atIndex:0];
+}
+
 @end
 
 int main(int argc, const char *argv[]) {
+    @autoreleasepool {
+        [GMChecksum prepare];
+    }
     return HSMain(argc, argv, [GMServer class]);
 }

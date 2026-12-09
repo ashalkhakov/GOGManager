@@ -9,7 +9,7 @@
 NS_ASSUME_NONNULL_BEGIN
 
 // The model's classes, named by each other's generated properties
-@class GMGame, GMProduct, GMGameFile, GMFileSet, GMChecksumRecord, GMOwnedProduct, GMLibraryFolder, GMAlias, GMStrayFolder, GMOldFile,
+@class GMGame, GMInstall, GMProduct, GMGameFile, GMFileSet, GMChecksumRecord, GMOwnedProduct, GMLibraryFolder, GMAlias, GMStrayFolder, GMOldFile,
     GMSettings, GMAccount, GMIgnore, GMQueueItem, GMDownload, GMActivity;
 
 @interface GMEntity : NSManagedObject

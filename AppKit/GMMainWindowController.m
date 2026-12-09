@@ -52,8 +52,14 @@ static NSString *GMDisplayOS(NSString *os)
 
 static NSString *GMPlaceTitle(NSInteger place)
 {
-    static NSString *titles[] = { @"Updates", @"Missing", @"Downloaded", @"All Games", @"Old Installers", @"Downloads", @"Activity" };
+    static NSString *titles[] = { @"Updates", @"Missing", @"Downloaded", @"All Games", @"Old Installers", @"Downloads", @"Activity", @"Installed" };
     return place >= 0 && place < GMPlaceCount ? titles[place] : @"";
+}
+
+/* The places the library's page shows. */
+static BOOL GMLibraryPlace(NSInteger place)
+{
+    return (place >= 0 && place < GMViewCount) || place == GMPlaceInstalled;
 }
 
 /* What an alert says the server could not do, by the operation refused. */
@@ -71,6 +77,8 @@ static NSString *GMRefusedMessage(NSString *operation)
             @"Recycle": @"The old installers couldn’t be moved to the bin.",
             @"SignOut": @"The server couldn’t sign out of GOG.",
             @"Reorganize": @"The library couldn’t be reorganized.",
+            @"Install": @"The install couldn’t be planned.",
+            @"Play": @"The game couldn’t be started.",
         };
     }
     return messages[operation] ?: @"The download queue couldn’t be changed.";
@@ -97,12 +105,16 @@ static NSString *GMRefusedMessage(NSString *operation)
     BOOL _choosing;            // the sidebar's selection set by code
     BOOL _asking;              // Status() asked, not answered yet
     BOOL _iconsDue;            // an icon came: the games table redrawn soon
+    NSMutableDictionary<NSString *, NSMenuItem *> *_programItems;  // the XIB's program items, by action
 }
 
-- (instancetype)initWithConnection:(GMConnection *)connection
+- (instancetype)initWithConnection:(GMConnection *)connection installer:(GMInstaller *)installer
 {
     if ((self = [super initWithWindowNibName:@"MainWindow"])) {
         _connection = connection;
+        _installer = installer;
+        _installSheet = [[GMInstallSheetController alloc] initWithInstaller:installer];
+        _programItems = [NSMutableDictionary dictionary];
         _allGames = @[];
         _games = @[];
         _rows = @[];
@@ -117,6 +129,7 @@ static NSString *GMRefusedMessage(NSString *operation)
             [weak iconCame];
         };
         [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(refreshed:) name:GMConnectionDidRefreshNotification object:connection];
+        [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(installsChanged:) name:GMInstallerDidChangeNotification object:installer];
     }
     return self;
 }
@@ -135,7 +148,8 @@ static NSString *GMRefusedMessage(NSString *operation)
     [self.window setContentBorderThickness:NSMinY(_mainSplit.frame) forEdge:NSMinYEdge];
 #endif
     NSMutableArray *views = [NSMutableArray array];
-    for (NSInteger v = 0; v < GMViewCount; v++) [views addObject:[GMSidebarRow rowTitled:GMPlaceTitle(v) place:v children:nil]];
+    for (NSNumber *v in @[ @(GMViewUpdates), @(GMViewMissing), @(GMViewDownloaded), @(GMViewAll), @(GMPlaceInstalled), @(GMViewOld) ])
+        [views addObject:[GMSidebarRow rowTitled:GMPlaceTitle(v.integerValue) place:v.integerValue children:nil]];
     _groups = @[
         [GMSidebarRow rowTitled:@"Library" place:-1 children:views],
         [GMSidebarRow rowTitled:@"Server" place:-1 children:@[ [GMSidebarRow rowTitled:GMPlaceTitle(GMPlaceDownloads) place:GMPlaceDownloads children:nil],
@@ -147,10 +161,23 @@ static NSString *GMRefusedMessage(NSString *operation)
     _reportView.font = [NSFont userFixedPitchFontOfSize:[NSFont smallSystemFontSize]];
     _place = -1;
     [self selectPlace:GMViewUpdates];
+    [_installer refresh];
+}
+
+/* Back to the window: what is installed here may have changed meanwhile. */
+- (void)windowDidBecomeMain:(NSNotification *)note
+{
+    [_installer refresh];
+}
+
+- (void)installsChanged:(NSNotification *)note
+{
+    [self reload];
 }
 
 - (NSInteger)selectedView
 {
+    if (_place == GMPlaceInstalled) return GMViewAll;
     return _place >= 0 && _place < GMViewCount ? _place : _lastView;
 }
 
@@ -264,11 +291,11 @@ static NSString *GMRefusedMessage(NSString *operation)
 - (void)selectPlace:(NSInteger)place
 {
     if (place < 0 || place >= GMPlaceCount) return;
-    BOOL viewChanged = place < GMViewCount && place != _place;
+    BOOL viewChanged = GMLibraryPlace(place) && place != _place;
     _place = place;
     if (place < GMViewCount) _lastView = place;
     [self showPlaceChosen];
-    _libraryPage.hidden = place >= GMViewCount;
+    _libraryPage.hidden = !GMLibraryPlace(place);
     _downloadsPage.hidden = place != GMPlaceDownloads;
     _activityPage.hidden = place != GMPlaceActivity;
     if (viewChanged) [_gamesTable deselectAll:nil];
@@ -328,20 +355,12 @@ static NSString *GMRefusedMessage(NSString *operation)
 
     NSString *q = GMTrim(_searchField.stringValue ?: @"");
 
-    // The games the view lists, after the search
+    // The games the view lists (or those installed here), after the search
     NSInteger view = self.selectedView;
-    NSMutableArray *games = [NSMutableArray array];
-    for (GMGame *g in _allGames) {
-        if (!((g.views >> view) & 1)) continue;
-        if (q.length && [g.title rangeOfString:q options:NSCaseInsensitiveSearch].location == NSNotFound &&
-            [g.slug rangeOfString:q options:NSCaseInsensitiveSearch].location == NSNotFound) {
-            continue;
-        }
-        [games addObject:g];
-    }
-    GMSortStable(games, ^NSComparisonResult(GMGame *a, GMGame *b) {
-        return [GMFold(a.title) compare:GMFold(b.title)];
-    });
+    GMInstaller *installer = _installer;
+    NSArray *games = _place == GMPlaceInstalled
+                         ? [GMView games:_allGames search:q passing:^BOOL(GMGame *g) { return [installer installedGame:g.gogID] != nil; }]
+                         : [GMView gamesInView:view search:q among:_allGames];
     NSIndexSet *selected = _gamesTable.selectedRowIndexes;
     NSMutableSet *selectedIDs = [NSMutableSet set];
     for (NSUInteger i = selected.firstIndex; i != NSNotFound; i = [selected indexGreaterThanIndex:i]) {
@@ -357,7 +376,7 @@ static NSString *GMRefusedMessage(NSString *operation)
     if (![[self selectedGameIDs] isEqual:_filesOf] || view != _filesView) [self readFiles];
 
     // The queue, after the search
-    NSMutableArray *items = [NSMutableArray array];
+    NSMutableArray<GMQueueItem *> *items = [NSMutableArray array];
     for (GMQueueItem *it in [c latest:@"QueueItem"]) {
         if (q.length && [it.title rangeOfString:q options:NSCaseInsensitiveSearch].location == NSNotFound) continue;
         [items addObject:it];
@@ -399,16 +418,7 @@ static NSString *GMRefusedMessage(NSString *operation)
 {
     GMActivity *latest = _activities.firstObject;
     GMSettings *settings = [_connection latestOne:@"Settings"];
-    int queued = 0, active = 0;
-    int64_t done = 0, total = 0;
-    for (GMQueueItem *it in [_connection latest:@"QueueItem"]) {
-        if (it.finished || it.state == GMItemFailed || it.state == GMItemBlocked) continue;
-        queued++;
-        if (it.state == GMItemPaused) continue;
-        active++;
-        done += it.bytesDone;
-        total += it.bytesTotal;
-    }
+    NSString *queue = [GMQueueItem statusOf:[_connection latest:@"QueueItem"] allPaused:_allPaused];
     NSString *status;
     BOOL busy = NO;
     if (latest.state == GMActivityRunning) {
@@ -416,11 +426,9 @@ static NSString *GMRefusedMessage(NSString *operation)
         NSString *doing = [latest.kind isEqual:@"scan"] ? @"Scanning the folder" : @"Syncing";
         status = latest.total > 0 ? [NSString stringWithFormat:@"%@: %@ %lld of %lld", doing, latest.stage ?: @"", (long long)latest.done, (long long)latest.total]
                                   : latest.stage.length ? [NSString stringWithFormat:@"%@: %@", doing, latest.stage] : [doing stringByAppendingString:@"…"];
-    } else if (active && !_allPaused) {
-        busy = YES;
-        status = [NSString stringWithFormat:@"Downloading %d installer%@: %@ of %@", active, active == 1 ? @"" : @"s", GMHumanBytes(done), GMHumanBytes(total)];
-    } else if (queued && _allPaused) {
-        status = [NSString stringWithFormat:@"Downloads paused (%d left)", queued];
+    } else if (queue) {
+        busy = !_allPaused;
+        status = queue;
     } else if (!_account.signedIn) {
         status = @"Not signed in to GOG";
     } else if (latest.state == GMActivityFailed) {
@@ -599,6 +607,17 @@ static NSString *GMRefusedMessage(NSString *operation)
     _verifyButton.enabled = games;
     _recycleButton.hidden = !old;
     _recycleButton.enabled = [self canRecycle];
+    GMInstalled *in = [self chosenInstall];
+    _installButton.hidden = old;
+    _installButton.title = !in ? @"Install…" : [_installer upgradeReady:in.gogID] ? @"Upgrade…" : @"Reinstall…";
+    _installButton.enabled = in ? [self canUpgrade] : [self canInstall:nil];
+    _playButton.hidden = old;
+    _playButton.enabled = [self chosenProgram] != nil;
+    if (_place == GMPlaceInstalled) {
+        _primaryButton.hidden = NO;
+        _primaryButton.title = @"Upgrade All…";
+        _primaryButton.enabled = !_installer.busy && _installer.upgradesReady.count > 0;
+    }
     _ignoreButton.title = [self selectionAllIgnored] ? @"Stop Ignoring" : @"Ignore";
     _ignoreButton.enabled = games;
 
@@ -628,6 +647,10 @@ static NSString *GMRefusedMessage(NSString *operation)
         if ([key isEqual:@"title"]) return g.hidden ? [g.title stringByAppendingString:@" (hidden on GOG)"] : g.title;
         if ([key isEqual:@"status"]) return GMCategoryName(g.category);
         if ([key isEqual:@"fetch"]) return g.fetchBytes ? GMHumanBytes(g.fetchBytes) : @"";
+        if ([key isEqual:@"installed"]) {
+            NSString *where = [_installer whereInstalled:g.gogID];
+            return [_installer upgradeReady:g.gogID] ? [where stringByReplacingOccurrencesOfString:@"Here" withString:@"Here (upgrade)"] : where;
+        }
         return @"";
     }
     if (table == _activitiesTable) {
@@ -645,7 +668,7 @@ static NSString *GMRefusedMessage(NSString *operation)
     }
     GMQueueItem *it = _items[row];
     if ([key isEqual:@"title"]) return it.title;
-    if ([key isEqual:@"set"]) return [it.setKey hasSuffix:@"@"] ? [it.setKey substringToIndex:it.setKey.length - 1] : it.setKey;
+    if ([key isEqual:@"set"]) return GMShownSetKey(it.setKey);
     if ([key isEqual:@"state"]) return GMDisplayState(it.state);
     if ([key isEqual:@"progress"]) {
         if (!it.bytesTotal) return @"";
@@ -708,19 +731,15 @@ static NSString *GMRefusedMessage(NSString *operation)
 
 - (NSString *)countOfPlace:(NSInteger)place
 {
-    int n = 0;
-    switch (place) {
-    case GMViewUpdates: n = _folder.countUpdates; break;
-    case GMViewMissing: n = _folder.countMissing; break;
-    case GMViewDownloaded: n = _folder.countDownloaded; break;
-    case GMViewAll: n = _folder.countAll; break;
-    case GMViewOld: n = _folder.countOld; break;
-    case GMPlaceDownloads:
+    NSInteger n = 0;
+    if (place == GMPlaceDownloads) {
         for (GMQueueItem *it in [_connection latest:@"QueueItem"]) n += !it.finished;
-        break;
-    default: break;
+    } else if (place == GMPlaceInstalled) {
+        for (GMGame *g in _allGames) n += [_installer installedGame:g.gogID] != nil;
+    } else if (place < GMViewCount) {
+        n = [_folder countOfView:place];
     }
-    return n ? [NSString stringWithFormat:@"%d", n] : @"";
+    return n ? [NSString stringWithFormat:@"%ld", (long)n] : @"";
 }
 
 - (id)outlineView:(NSOutlineView *)outline objectValueForTableColumn:(NSTableColumn *)column byItem:(id)item
@@ -740,8 +759,7 @@ static NSString *GMRefusedMessage(NSString *operation)
         GMFileSet *s = item;
         NSArray<GMGameFile *> *parts = [self partsOf:s];
         if (parts.count == 1) return [self outlineView:outline objectValueForTableColumn:column byItem:parts.firstObject];
-        NSString *k = [s.key hasSuffix:@"@"] ? [s.key substringToIndex:s.key.length - 1] : s.key;
-        if ([key isEqual:@"name"]) return [NSString stringWithFormat:@"%@ (%lu parts)", k, (unsigned long)parts.count];
+        if ([key isEqual:@"name"]) return [NSString stringWithFormat:@"%@ (%lu parts)", GMShownSetKey(s.key), (unsigned long)parts.count];
         if ([key isEqual:@"category"]) return GMCategoryName(s.category);
         if ([key isEqual:@"os"]) return GMDisplayOS(s.os);
         if ([key isEqual:@"size"]) {
@@ -819,6 +837,33 @@ static NSString *GMRefusedMessage(NSString *operation)
         NSInteger row = table.clickedRow;
         if (row >= 0 && ![table isRowSelected:row]) [table selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)row] byExtendingSelection:NO];
     }
+    NSString *action = [self programsActionOf:menu];
+    if (action) [self fillPrograms:menu action:action];
+}
+
+/* The action of a submenu of programs (the XIB's has one item, a model
+   copied for each program), or nil. */
+- (NSString *)programsActionOf:(NSMenu *)menu
+{
+    NSMenuItem *first = menu.itemArray.firstObject;
+    if (!first.action) return nil;
+    NSString *name = NSStringFromSelector(first.action);
+    return [name isEqual:@"playProgram:"] || [name isEqual:@"makeDefaultProgram:"] ? name : nil;
+}
+
+- (void)fillPrograms:(NSMenu *)menu action:(NSString *)action
+{
+    NSMenuItem *model = _programItems[action];
+    if (!model) model = _programItems[action] = [menu.itemArray.firstObject copy];
+    [menu removeAllItems];
+    GMInstalled *in = [self chosenInstall];
+    for (GMProgram *p in in.programs) {
+        NSMenuItem *item = [model copy];
+        item.title = p.name.length ? p.name : p.path.lastPathComponent;
+        item.representedObject = p.choice;
+        [menu addItem:item];
+    }
+    if (!menu.numberOfItems) [menu addItem:[model copy]];
 }
 
 // Actions
@@ -890,17 +935,50 @@ static NSString *GMRefusedMessage(NSString *operation)
 
 - (IBAction)primaryAction:(id)sender
 {
-    [self call:@"Download" parameters:@{ @"View": self.selectedView == GMViewUpdates ? @"updates" : @"missing", @"Games": @[] }];
+    if (_place == GMPlaceInstalled) {
+        [self upgradeAll:sender];
+        return;
+    }
+    [self download:@[] views:@[ self.selectedView == GMViewUpdates ? @"updates" : @"missing" ] answers:@[]];
 }
 
 - (IBAction)updateAll:(id)sender
 {
-    [self call:@"Download" parameters:@{ @"View": @"updates", @"Games": @[] }];
+    [self download:@[] views:@[ @"updates" ] answers:@[]];
 }
 
 - (IBAction)downloadMissing:(id)sender
 {
-    [self call:@"Download" parameters:@{ @"View": @"missing", @"Games": @[] }];
+    [self download:@[] views:@[ @"missing" ] answers:@[]];
+}
+
+/* The games' downloads queued by the server, one view after another; when
+   none of them had anything to queue, the user is told so. */
+- (void)download:(NSArray *)games views:(NSArray<NSString *> *)views answers:(NSArray<NSString *> *)answers
+{
+    if (!views.count) {
+        [self readGamesSoon];
+        if ([[NSSet setWithArray:answers] isEqual:[NSSet setWithObject:@"nothing to download"]]) {
+            NSAlert *alert = [[NSAlert alloc] init];
+            alert.messageText = @"Nothing to download";
+            alert.informativeText = games.count ? @"The selected games have no missing installers and no updates."
+                                                : @"No game in this view has anything to download.";
+            [alert beginSheetModalForWindow:self.window completionHandler:nil];
+        }
+        return;
+    }
+    [_connection call:@"Download"
+           parameters:@{ @"View": views[0], @"Games": games }
+                 done:^(id result, NSString *problem) {
+                     if (problem) {
+                         [self refused:@"Download" problem:problem];
+                         [self readGamesSoon];
+                         return;
+                     }
+                     [self download:games
+                              views:[views subarrayWithRange:NSMakeRange(1, views.count - 1)]
+                            answers:[answers arrayByAddingObject:[result isKindOfClass:[NSString class]] ? result : @""]];
+                 }];
 }
 
 - (IBAction)downloadSelected:(id)sender
@@ -919,8 +997,11 @@ static NSString *GMRefusedMessage(NSString *operation)
     }
     NSMutableArray *ids = [NSMutableArray array];
     for (GMGame *g in [self selectedGames]) [ids addObject:@(g.gogID)];
-    NSString *view = self.selectedView == GMViewMissing ? @"missing" : @"updates";
-    [self call:@"Download" parameters:@{ @"View": view, @"Games": ids }];
+    // A game's updates and missing installers, except in the view of one
+    NSInteger view = self.selectedView;
+    [self download:ids
+             views:view == GMViewUpdates ? @[ @"updates" ] : view == GMViewMissing ? @[ @"missing" ] : @[ @"updates", @"missing" ]
+           answers:@[]];
 }
 
 - (IBAction)ignore:(id)sender
@@ -939,11 +1020,8 @@ static NSString *GMRefusedMessage(NSString *operation)
         NSMutableArray *files = [NSMutableArray array];
         for (NSManagedObjectID *gid in ids) {
             GMGame *g = (GMGame *)[c existingObjectWithID:gid error:NULL];
-            for (GMProduct *p in g.products) {
-                for (GMGameFile *f in p.files) {
-                    if (f.localStatus == 1 /* OK */ && f.id) [files addObject:f.id];
-                }
-            }
+            for (GMGameFile *f in g.wholeFiles)
+                if (f.id) [files addObject:f.id];
         }
         return files;
     }
@@ -964,12 +1042,8 @@ static NSString *GMRefusedMessage(NSString *operation)
     NSIndexSet *sel = _filesOutline.selectedRowIndexes;
     NSArray *chosen = sel.count ? @[] : _rows;
     for (NSUInteger i = sel.firstIndex; i != NSNotFound; i = [sel indexGreaterThanIndex:i]) chosen = [chosen arrayByAddingObject:[_filesOutline itemAtRow:(NSInteger)i]];
-    for (id item in chosen) {
-        if (![item isKindOfClass:[GMOldFile class]]) continue;
-        GMOldFile *o = item;
-        NSString *dir = o.folder.length ? o.folder : o.game.folderName;
-        [paths addObject:o.sub.length ? [NSString stringWithFormat:@"%@/%@/%@", dir, o.sub, o.name] : [NSString stringWithFormat:@"%@/%@", dir, o.name]];
-    }
+    for (id item in chosen)
+        if ([item isKindOfClass:[GMOldFile class]]) [paths addObject:((GMOldFile *)item).path];
     if (!paths.count) return;
     _statusField.stringValue = @"Checking these games with GOG first…";
     [_progress startAnimation:nil];
@@ -1122,6 +1196,180 @@ static NSString *GMRefusedMessage(NSString *operation)
     [self call:@"ClearDone" parameters:nil];
 }
 
+// Installs: the installer's, shown in the install sheet
+
+/* The one game chosen, or nil. */
+- (GMGame *)chosenGame
+{
+    NSArray *games = [self selectedGames];
+    return games.count == 1 && GMLibraryPlace(_place) && _place != GMViewOld ? games[0] : nil;
+}
+
+/* The chosen game as installed here, or nil. */
+- (GMInstalled *)chosenInstall
+{
+    GMGame *g = [self chosenGame];
+    return g ? [_installer installedGame:g.gogID] : nil;
+}
+
+- (GMProgram *)chosenProgram
+{
+    GMInstalled *in = [self chosenInstall];
+    return in ? [_installer defaultProgramOf:in] : nil;
+}
+
+/* The set chosen in the files list, when the files list's menu asks. */
+- (GMFileSet *)chosenSetFor:(id)sender
+{
+    if (![sender isKindOfClass:[NSMenuItem class]] || [sender menu] != _filesOutline.menu) return nil;
+    id item = _filesOutline.selectedRow >= 0 ? [_filesOutline itemAtRow:_filesOutline.selectedRow] : nil;
+    return [item isKindOfClass:[GMFileSet class]] ? item : [item isKindOfClass:[GMGameFile class]] ? ((GMGameFile *)item).set : nil;
+}
+
+- (BOOL)canInstall:(id)sender
+{
+    GMGame *g = [self chosenGame];
+    if (!g || _installer.busy || !_installer.installs) return NO;
+    return [self chosenSetFor:sender] != nil || ![_installer installedGame:g.gogID];
+}
+
+- (BOOL)canUpgrade
+{
+    GMInstalled *in = [self chosenInstall];
+    return in && !_installer.busy && in.origin == GMInstallOffline;
+}
+
+- (BOOL)canUninstall
+{
+    GMInstalled *in = [self chosenInstall];
+    return in && !_installer.busy && in.origin != GMInstallGalaxy;
+}
+
+- (void)play:(GMProgram *)program remember:(BOOL)remember
+{
+    GMInstalled *in = [self chosenInstall];
+    if (!in) return;
+    [self refused:@"Play" problem:[_installer play:in program:program remember:remember]];
+}
+
+- (IBAction)play:(id)sender
+{
+    [self play:nil remember:NO];
+}
+
+- (GMProgram *)programOf:(id)sender
+{
+    NSDictionary *choice = [sender isKindOfClass:[NSMenuItem class]] ? [sender representedObject] : nil;
+    return choice ? [[self chosenInstall] programFor:choice] : nil;
+}
+
+- (IBAction)playProgram:(id)sender
+{
+    GMProgram *p = [self programOf:sender];
+    if (p) [self play:p remember:NO];
+}
+
+- (IBAction)makeDefaultProgram:(id)sender
+{
+    GMInstalled *in = [self chosenInstall];
+    GMProgram *p = [self programOf:sender];
+    if (in && p && ![GMInstalls remember:p.choice for:in.gogID]) [self refused:@"Play" problem:@"the default program couldn’t be saved"];
+}
+
+- (IBAction)showInstallFolder:(id)sender
+{
+    GMInstalled *in = [self chosenInstall];
+    if (in.path.length) [[NSWorkspace sharedWorkspace] selectFile:in.path inFileViewerRootedAtPath:@""];
+}
+
+/* A task planned by the installer, then shown in the sheet. */
+- (void)begin:(GMPlanMode)mode game:(GMGame *)g set:(GMFileSet *)set count:(NSString *)count done:(void (^)(BOOL ran, BOOL succeeded))done
+{
+    [_installer prepare:mode
+                   game:g.objectID
+                    set:set.objectID
+                   done:^(GMInstallTask *task, NSString *problem) {
+                       if (!task) {
+                           [self refused:@"Install" problem:problem];
+                           if (done) done(NO, NO);
+                           return;
+                       }
+                       [self->_installSheet beginSheetForWindow:self.window
+                                                           task:task
+                                                          count:count
+                                                           done:^(BOOL ran, BOOL succeeded) {
+                                                               [self updateButtons];
+                                                               if (done) done(ran, succeeded);
+                                                           }];
+                   }];
+    [self updateButtons];
+}
+
+- (IBAction)installOrUpgrade:(id)sender
+{
+    if ([self chosenInstall]) [self upgradeGame:sender];
+    else [self installGame:sender];
+}
+
+- (IBAction)installGame:(id)sender
+{
+    GMGame *g = [self chosenGame];
+    if (g && [self canInstall:sender]) [self begin:GMPlanInstall game:g set:[self chosenSetFor:sender] count:nil done:nil];
+}
+
+- (IBAction)upgradeGame:(id)sender
+{
+    GMGame *g = [self chosenGame];
+    if (g && [self canUpgrade]) [self begin:GMPlanUpgrade game:g set:nil count:nil done:nil];
+}
+
+- (IBAction)uninstallGame:(id)sender
+{
+    GMGame *g = [self chosenGame];
+    if (g && [self canUninstall]) [self begin:GMPlanUninstall game:g set:nil count:nil done:nil];
+}
+
+/* Each installed game with an upgrade ready, once the user agrees: one
+   after another, unasked; one that can't is passed over, and the first
+   that doesn't succeed stops the rest. */
+- (IBAction)upgradeAll:(id)sender
+{
+    NSMutableArray<GMGame *> *games = [NSMutableArray array];
+    for (GMGame *g in _allGames)
+        if ([_installer upgradeReady:g.gogID]) [games addObject:g];
+    if (!games.count || _installer.busy) return;
+    NSMutableArray *lines = [NSMutableArray array];
+    for (GMGame *g in games) [lines addObject:[NSString stringWithFormat:@"• %@ (%@)", g.title, [_installer installedGame:g.gogID].version]];
+    [lines addObject:@""];
+    [lines addObject:@"Each installs GOG’s installer over its install, in its folder, with its installed DLC: saved games and settings stay. "
+                     @"Each goes ahead without asking; one that can’t is skipped, and the first that doesn’t succeed stops the rest."];
+    NSAlert *alert = [[NSAlert alloc] init];
+    alert.messageText = [NSString stringWithFormat:@"Upgrade %lu game%@, one after another?", (unsigned long)games.count, games.count == 1 ? @"" : @"s"];
+    alert.informativeText = [lines componentsJoinedByString:@"\n"];
+    [alert addButtonWithTitle:@"Upgrade"];
+    [alert addButtonWithTitle:@"Cancel"];
+    [alert beginSheetModalForWindow:self.window
+                  completionHandler:^(NSModalResponse r) {
+                      if (r == NSAlertFirstButtonReturn) [self upgrade:games at:0];
+                  }];
+}
+
+- (void)upgrade:(NSArray<GMGame *> *)games at:(NSUInteger)i
+{
+    if (i >= games.count) return;
+    NSString *count = [NSString stringWithFormat:@"%lu of %lu", (unsigned long)i + 1, (unsigned long)games.count];
+    [self begin:GMPlanUpgrade
+           game:games[i]
+            set:nil
+          count:count
+           done:^(BOOL ran, BOOL succeeded) {
+               if (ran && !succeeded) return;
+               dispatch_async(dispatch_get_main_queue(), ^{
+                   [self upgrade:games at:i + 1];
+               });
+           }];
+}
+
 /* Each item as what it would do now: enabled, and titled for it. */
 - (BOOL)validateMenuItem:(NSMenuItem *)item
 {
@@ -1141,6 +1389,22 @@ static NSString *GMRefusedMessage(NSString *operation)
     if (GMSameSelector(a, @selector(updateAll:))) return _account.signedIn && _folder.countUpdates > 0;
     if (GMSameSelector(a, @selector(downloadMissing:))) return _account.signedIn && _folder.countMissing > 0;
     if (GMSameSelector(a, @selector(downloadSelected:))) return [self canDownloadSelected];
+    if (GMSameSelector(a, @selector(play:))) return [self chosenProgram] != nil;
+    if (GMSameSelector(a, @selector(playProgram:)) || GMSameSelector(a, @selector(makeDefaultProgram:))) {
+        GMInstalled *in = [self chosenInstall];
+        if (GMSameSelector(a, @selector(makeDefaultProgram:)))
+            item.state = in && [item.representedObject isEqual:[_installer defaultProgramOf:in].choice] ? NSControlStateValueOn : NSControlStateValueOff;
+        return in != nil && item.representedObject != nil;
+    }
+    if (GMSameSelector(a, @selector(showInstallFolder:))) return [self chosenInstall] != nil;
+    if (GMSameSelector(a, @selector(installGame:))) return [self canInstall:item];
+    if (GMSameSelector(a, @selector(upgradeGame:))) {
+        GMInstalled *in = [self chosenInstall];
+        item.title = in && ![_installer upgradeReady:in.gogID] ? @"Reinstall…" : @"Upgrade…";
+        return [self canUpgrade];
+    }
+    if (GMSameSelector(a, @selector(uninstallGame:))) return [self canUninstall];
+    if (GMSameSelector(a, @selector(upgradeAll:))) return !_installer.busy && _installer.upgradesReady.count > 0;
     if (GMSameSelector(a, @selector(verify:))) return _place < GMViewCount && _place != GMViewOld && _gamesTable.numberOfSelectedRows > 0;
     if (GMSameSelector(a, @selector(recycle:))) return [self canRecycle];
     if (GMSameSelector(a, @selector(reorganize:))) return _folder.listed;

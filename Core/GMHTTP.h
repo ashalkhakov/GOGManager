@@ -58,6 +58,8 @@ typedef BOOL (^GMHTTPSink)(GMHTTPResponse *response, NSData *data);
 + (GMHTTPResponse *)head:(NSString *)url cancel:(nullable GMCancel *)cancel;
 // The body to sink, nothing kept.
 + (GMHTTPResponse *)request:(NSURLRequest *)request sink:(GMHTTPSink)sink cancel:(nullable GMCancel *)cancel;
+// The same of a gogmanager-server, at the address the user gave: http too.
++ (GMHTTPResponse *)requestOfServer:(NSURLRequest *)request sink:(GMHTTPSink)sink cancel:(nullable GMCancel *)cancel;
 
 @end
 

@@ -137,6 +137,15 @@ static NSString *GMSetKeyPrefix(GMGameFile *f)
     return [_context executeFetchRequest:r error:NULL].firstObject;
 }
 
+- (NSArray<GMGameFile *> *)filesWithIDs:(NSArray<NSString *> *)ids
+{
+    NSFetchRequest *r = [NSFetchRequest fetchRequestWithEntityName:@"GameFile"];
+    r.predicate = [NSPredicate predicateWithFormat:@"id IN %@", ids];
+    NSArray *files = [_context executeFetchRequest:r error:NULL] ?: @[];
+    for (GMGameFile *f in files) [_context refreshObject:f mergeChanges:NO];
+    return files;
+}
+
 - (BOOL)takeListing:(NSArray<NSDictionary *> *)pages sentAt:(NSArray<NSDate *> *)sentAt error:(NSError **)error
 {
     NSMutableArray *products = [NSMutableArray array];

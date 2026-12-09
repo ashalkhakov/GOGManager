@@ -32,6 +32,10 @@ enum : int64_t { GMChunkSize = 10 << 20 };
 @property (nonatomic) BOOL valid;    // well formed, whether offered or not
 @property (nonatomic, copy, nullable) NSString *error;  // nil when valid and offered
 + (instancetype)checksumWithXML:(nullable NSData *)xml;
+// The XML parser set up, on the main thread, before any checksum is read
+// on another: GNUstep sets libxml2 up on the main thread, and a reader on
+// another waits for it there.
++ (void)prepare;
 @end
 
 NS_ASSUME_NONNULL_END

@@ -14,6 +14,8 @@ typedef NS_ENUM(int16_t, GMActivityState) {
 };
 
 @interface GMActivity : GMEntity
++ (NSArray<GMActivity *> *)newestFirstIn:(NSManagedObjectContext *)context;
++ (NSArray<GMActivity *> *)runningIn:(NSManagedObjectContext *)context;
 @end
 
 NS_ASSUME_NONNULL_END

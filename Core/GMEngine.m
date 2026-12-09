@@ -84,19 +84,10 @@ enum : NSUInteger { GMLogMax = 64 * 1024 };  // characters of an activity's repo
 {
     [self store:^{
         // The installers folder the server was given, as the store's
-        GMLibraryFolder *f = [self->_ctx executeFetchRequest:[NSFetchRequest fetchRequestWithEntityName:@"Library"] error:NULL].firstObject;
-        if (!f) f = [NSEntityDescription insertNewObjectForEntityForName:@"Library" inManagedObjectContext:self->_ctx];
-        if (self->_root.length && ![f.root isEqual:self->_root]) {
-            f.root = self->_root;
-            // Another folder: changes allowed on the old one don't carry over
-            f.writable = NO;
-            f.rootVolume = f.rootIndex = -1;
-        }
+        [GMLibraryFolder at:self->_root inContext:self->_ctx];
         [GMSettings inContext:self->_ctx];
         // An activity a crash left running
-        NSFetchRequest *r = [NSFetchRequest fetchRequestWithEntityName:@"Activity"];
-        r.predicate = [NSPredicate predicateWithFormat:@"state == %@", @(GMActivityRunning)];
-        for (GMActivity *a in [self->_ctx executeFetchRequest:r error:NULL]) {
+        for (GMActivity *a in [GMActivity runningIn:self->_ctx]) {
             a.state = GMActivityFailed;
             a.finishedAt = [NSDate date];
             a.report = [a.report stringByAppendingString:@"stopped: the server stopped\n"];
@@ -176,9 +167,7 @@ enum : NSUInteger { GMLogMax = 64 * 1024 };  // characters of an activity's repo
         a.startedAt = [NSDate date];
         a.report = @"";
         // The last 50 kept
-        NSFetchRequest *r = [NSFetchRequest fetchRequestWithEntityName:@"Activity"];
-        r.sortDescriptors = @[ [NSSortDescriptor sortDescriptorWithKey:@"startedAt" ascending:NO] ];
-        NSArray *all = [self->_ctx executeFetchRequest:r error:NULL];
+        NSArray *all = [GMActivity newestFirstIn:self->_ctx];
         for (NSUInteger i = 50; i < all.count; i++) [self->_ctx deleteObject:all[i]];
         [self->_ctx save:NULL];
         aid = a.objectID;
@@ -312,7 +301,7 @@ static int GMBusy;
     __block NSString *said = nil;
     [self activity:aid stage:@"scan" done:0 of:1];
     [self fresh:^(NSManagedObjectContext *c) {
-        GMLibraryFolder *f = [c executeFetchRequest:[NSFetchRequest fetchRequestWithEntityName:@"Library"] error:NULL].firstObject;
+        GMLibraryFolder *f = [GMLibraryFolder inContext:c];
         GMLibrary *lib = [[GMLibrary alloc] initWithContext:c];
         if (!f.root.length) {
             said = @"no installers folder";
@@ -378,7 +367,7 @@ static int GMBusy;
             dispatch_async(self->_work, ^{
                 GMMillis began = GMNow();
                 [self fresh:^(NSManagedObjectContext *c) {
-                    GMLibraryFolder *f = [c executeFetchRequest:[NSFetchRequest fetchRequestWithEntityName:@"Library"] error:NULL].firstObject;
+                    GMLibraryFolder *f = [GMLibraryFolder inContext:c];
                     GMLibrary *lib = [[GMLibrary alloc] initWithContext:c];
                     if (!f.root.length) return;
                     [GMScan scanFolder:f library:lib];
@@ -400,7 +389,7 @@ static int GMBusy;
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC / 4), self->_work, ^{
             self->_viewDue = NO;
             [self fresh:^(NSManagedObjectContext *c) {
-                GMLibraryFolder *f = [c executeFetchRequest:[NSFetchRequest fetchRequestWithEntityName:@"Library"] error:NULL].firstObject;
+                GMLibraryFolder *f = [GMLibraryFolder inContext:c];
                 if (!f) return;
                 [GMView computeForFolder:f library:[[GMLibrary alloc] initWithContext:c] settings:[GMSettings inContext:c]];
                 [c save:NULL];
@@ -455,7 +444,7 @@ static int GMBusy;
 {
     __block NSString *why = nil;
     [self store:^{
-        GMLibraryFolder *f = [self->_ctx executeFetchRequest:[NSFetchRequest fetchRequestWithEntityName:@"Library"] error:NULL].firstObject;
+        GMLibraryFolder *f = [GMLibraryFolder inContext:self->_ctx];
         if (!f.root.length) {
             why = @"no installers folder";
             return;
@@ -485,7 +474,7 @@ static int GMBusy;
 {
     __block NSString *why = nil;
     [self store:^{
-        GMLibraryFolder *f = [self->_ctx executeFetchRequest:[NSFetchRequest fetchRequestWithEntityName:@"Library"] error:NULL].firstObject;
+        GMLibraryFolder *f = [GMLibraryFolder inContext:self->_ctx];
         GMGame *g = [[[GMLibrary alloc] initWithContext:self->_ctx] gameWithID:gogID];
         if (!f || !g) {
             why = @"no such game";
@@ -508,11 +497,41 @@ static int GMBusy;
     return why;
 }
 
+- (NSString *)reportInstalls:(NSArray<NSDictionary *> *)records machine:(NSString *)machine name:(NSString *)name os:(NSString *)os
+{
+    if (!machine.length) return @"no machine";
+    __block NSString *why = nil;
+    [self store:^{
+        if (![GMInstall replaceForMachine:machine name:name ?: @"" os:os ?: @"" records:records ?: @[] in:self->_ctx]) {
+            why = @"an install isn't a record of one";
+            [self->_ctx rollback];
+            return;
+        }
+        NSError *e = nil;
+        if (![self->_ctx save:&e]) why = GMSaveFailure(e);
+    }];
+    return why;
+}
+
+- (NSString *)pathOfFile:(NSString *)fileID
+{
+    __block NSString *path = nil;
+    [self store:^{
+        NSFetchRequest *req = [NSFetchRequest fetchRequestWithEntityName:@"GameFile"];
+        req.predicate = [NSPredicate predicateWithFormat:@"id == %@", fileID];
+        GMGameFile *f = [self->_ctx executeFetchRequest:req error:NULL].firstObject;
+        GMLibraryFolder *lib = [GMLibraryFolder inContext:self->_ctx];
+        if (!f || !lib.root.length || f.localStatus != GMFileOK || f.localSparse) return;
+        path = [lib.root stringByAppendingPathComponent:[GMScan relativePathOf:f]];
+    }];
+    return path;
+}
+
 - (NSString *)forgetFolder:(NSString *)folder
 {
     __block BOOL found = NO;
     [self store:^{
-        GMLibraryFolder *f = [self->_ctx executeFetchRequest:[NSFetchRequest fetchRequestWithEntityName:@"Library"] error:NULL].firstObject;
+        GMLibraryFolder *f = [GMLibraryFolder inContext:self->_ctx];
         for (GMAlias *a in [f.aliases copy]) {
             if (GMEqualFold(a.folder, folder)) {
                 [self->_ctx deleteObject:a];

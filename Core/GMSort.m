@@ -68,7 +68,7 @@ static BOOL GMLeftAlone(GMEntry *e)
     __block NSString *why = nil;
     NSMutableArray<GMSortFile *> *plan = [NSMutableArray array];
     [c performBlockAndWait:^{
-        GMLibraryFolder *f = [c executeFetchRequest:[NSFetchRequest fetchRequestWithEntityName:@"Library"] error:NULL].firstObject;
+        GMLibraryFolder *f = [GMLibraryFolder inContext:c];
         if (!f.root.length) {
             why = @"there is no installers folder";
             return;
@@ -95,14 +95,15 @@ static BOOL GMLeftAlone(GMEntry *e)
         for (GMGame *g in lib.games) {
             if (GMSafeName(g.slug ?: @"")) [slugs addObject:GMFold(g.slug)];
         }
-        [[lib nameIndex] enumerateKeysAndObjectsUsingBlock:^(NSString *key, NSArray<GMGameFile *> *files, BOOL *stop) {
-            for (GMGameFile *gf in files) {
+        NSDictionary<NSString *, NSArray<GMGameFile *> *> *index = [lib nameIndex];
+        for (NSString *key in index) {
+            for (GMGameFile *gf in index[key]) {
                 GMGame *g = gf.game;
                 if (!g || !GMSafeName(g.slug ?: @"")) continue;
                 NSMutableSet *n = byName[key] ?: (byName[key] = [NSMutableSet set]);
                 [n addObject:g];
             }
-        }];
+        }
 
         // The games each spelling of a title or slug is (letters and digits)
         NSMutableDictionary<NSString *, NSMutableSet<GMGame *> *> *bySpelling = [NSMutableDictionary dictionary];
@@ -118,9 +119,7 @@ static BOOL GMLeftAlone(GMEntry *e)
 
         // The files: loose at the top, and in the top's other folders
         NSArray *(^sorted)(NSArray<GMEntry *> *) = ^NSArray *(NSArray<GMEntry *> *l) {
-            return [l sortedArrayUsingComparator:^NSComparisonResult(GMEntry *a, GMEntry *b) {
-                return [a.name compare:b.name];
-            }];
+            return [l sortedArrayUsingDescriptors:@[ [NSSortDescriptor sortDescriptorWithKey:@"name" ascending:YES selector:@selector(compare:)] ]];
         };
         NSMutableArray<NSArray *> *groups = [NSMutableArray array];  // [folder or "", entries]
         NSMutableArray *loose = [NSMutableArray array];
