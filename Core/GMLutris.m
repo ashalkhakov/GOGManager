@@ -37,6 +37,22 @@ static NSString *GMYAMLQuoted(NSString *s)
     return [NSString stringWithFormat:@"'%@'", [s stringByReplacingOccurrencesOfString:@"'" withString:@"''"]];
 }
 
+// A string in YAML's double quotes, where a backslash starts an escape.
+static NSString *GMYAMLEscaped(NSString *s)
+{
+    NSMutableString *e = [NSMutableString stringWithString:@"\""];
+    for (NSUInteger i = 0; i < s.length; i++) {
+        unichar c = [s characterAtIndex:i];
+        if (c == '\\') [e appendString:@"\\\\"];
+        else if (c == '"') [e appendString:@"\\\""];
+        else if (c == '\r') [e appendString:@"\\r"];
+        else if (c == '\n') [e appendString:@"\\n"];
+        else [e appendFormat:@"%C", c];
+    }
+    [e appendString:@"\""];
+    return e;
+}
+
 @implementation GMLutris
 
 + (NSArray<NSDictionary *> *)installersForGOGID:(int64_t)gogID cancel:(GMCancel *)cancel
@@ -190,8 +206,8 @@ static NSString *GMLutrisSetting(NSString *conf, NSString *name)
                                                     st.inno.length ? [@" /LANG=" stringByAppendingString:st.inno] : @""];
         [y appendFormat:@"  - task:\n      name: wineexec\n      prefix: $GAMEDIR\n      executable: %@\n      args: %@\n", GMYAMLQuoted(st.program ?: @""), GMYAMLQuoted(args)];
     }
-    NSString *bat = [NSString stringWithFormat:@"@echo off\\r\\ncd /d \"%@\"\\r\\nfor %%%%f in (\"Launch *.lnk\") do (start \"\" \"%%%%f\" & goto :eof)\\r\\n", winDir];
-    [y appendFormat:@"  - write_file:\n      file: $GAMEDIR/drive_c/gogmanager-play.bat\n      content: \"%@\"\n", [bat stringByReplacingOccurrencesOfString:@"\"" withString:@"\\\""]];
+    NSString *bat = [NSString stringWithFormat:@"@echo off\r\ncd /d \"%@\"\r\nfor %%%%f in (\"Launch *.lnk\") do (start \"\" \"%%%%f\" & goto :eof)\r\n", winDir];
+    [y appendFormat:@"  - write_file:\n      file: $GAMEDIR/drive_c/gogmanager-play.bat\n      content: %@\n", GMYAMLEscaped(bat)];
     return y;
 }
 

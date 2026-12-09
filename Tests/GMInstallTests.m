@@ -452,6 +452,21 @@ static void GMWrite(NSString *path, NSString *text)
     XCTAssertNil([GMLutris directoryOfGame:@"turok" inList:@"warning [x]\n[]\n"]);
 }
 
+- (void)testLutrisWineScript
+{
+    GMFakeLibrary *lib = [GMFakeLibrary library];
+    if (!lib) return;
+    [lib.context performBlockAndWait:^{
+        GMGame *g = [lib gameWithID:1207658700 title:@"KKND Xtreme" slug:@"kknd_xtreme"];
+        GMInstallStep *st = [[GMInstallStep alloc] init];
+        st.program = @"/home/a/.cache/GOGManager/w/setup_kknd_xtreme_(28043).exe";
+        NSString *y = [GMLutris wineScriptFor:g steps:@[ st ]];
+        XCTAssertTrue([y containsString:@"\n      executable: '/home/a/.cache/GOGManager/w/setup_kknd_xtreme_(28043).exe'\n"], @"%@", y);
+        XCTAssertTrue([y containsString:@"\n      args: '/SP- /SILENT /SUPPRESSMSGBOXES /NORESTART /NOCLOSEAPPLICATIONS /DIR=\"C:\\GOG Games\\KKND Xtreme\"'\n"], @"%@", y);
+        XCTAssertTrue([y containsString:@"\n      content: \"@echo off\\r\\ncd /d \\\"C:\\\\GOG Games\\\\KKND Xtreme\\\"\\r\\nfor %%f in (\\\"Launch *.lnk\\\") do (start \\\"\\\" \\\"%%f\\\" & goto :eof)\\r\\n\"\n"], @"%@", y);
+    }];
+}
+
 - (void)testLutrisCache
 {
     NSFileManager *fm = [NSFileManager defaultManager];
