@@ -54,7 +54,8 @@ There is a command line (`gogmanager`) too, which needs no server.
   with only Windows installers can be handed to Lutris, with the Lutris
   community's installer for GOG's when lutris.net has one (the installers
   GOGManager fetched are linked into Lutris's cache, where Lutris finds them
-  as the files it asks for), else in a Wine prefix of its own. Upgrade, uninstall and play from the library;
+  as the files it asks for), else in a Wine prefix of its own; Lutris lists
+  such a game in its library under its runner, not under GOG. Upgrade, uninstall and play from the library;
   the Installed view lists what is installed here, and each game shows
   which of your computers have it.
 - **Reorganizes a folder kept by hand.** If your installers are loose,
