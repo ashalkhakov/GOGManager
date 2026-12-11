@@ -359,6 +359,10 @@ if __name__ == '__main__':
     ap.add_argument('--library', default=os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fake-library.json'))
     args = ap.parse_args()
     LIB = Library(args.library)
+    # The sync's eight requests at once and the downloads' connections come
+    # in a burst; Windows refuses a connection outright when the listen
+    # queue (socketserver's 5) is full.
+    ThreadingHTTPServer.request_queue_size = 128
     server = ThreadingHTTPServer((args.host, args.port), Handler)
     print('port %d' % server.server_address[1], flush=True)
     server.serve_forever()
